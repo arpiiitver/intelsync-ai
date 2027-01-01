@@ -446,3 +446,17 @@ class AlertPage(BaseModel):
     items: list[AlertOut]
     total: int
     page: int
+
+
+class DiscoverIn(Input):
+    sector_id: int | None = None
+    query: _text(200) | None = None
+    place: _text(100) | None = None
+    country: Country | None = None
+
+
+class CandidateOut(BaseModel):
+    name: str
+    domain: str
+    snippet: str
+    known: bool  # already in the register

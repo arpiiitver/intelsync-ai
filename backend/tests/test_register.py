@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 from sqlalchemy import select
 
-from app import jobs
+from app import gold, jobs
 from app.config import get_settings
 from app.models import (
     Alert,
@@ -20,6 +20,8 @@ from app.models import (
     Sector,
 )
 from app.register import parse_list
+from app.research import search
+from app.routers.discover import candidate_name
 from tests.sample import PAGES, profile
 from tests.test_people import SITE, TEAM_FACTS
 
@@ -207,3 +209,47 @@ def test_research_many(company, research, editor):
     research(profile(), PAGES)
     body = editor.post("/api/companies/research", json={"company_ids": [str(company.id)]})
     assert body.json() == {"queued": 1}
+
+
+# --- Discovery and scoring --------------------------------------------------
+
+
+def test_discovery_offers_only_new_company_sites(company, editor, monkeypatch):
+    body = {"query": "pathology labs", "place": "Pune"}
+    r = editor.post("/api/discover", json=body)
+    assert r.status_code == 503 and "Serper" in r.json()["detail"]
+    found = [
+        search.Result("Top 10 pathology companies in Pune", "https://blog.test/top", ""),
+        search.Result("Acme | JustDial", "https://www.justdial.com/acme", ""),
+        search.Result("Acme Diagnostics", "https://www.acme.test/x", ""),
+        search.Result("Home | Zed Labs - Pathology", "https://zedlabs.in/", "Labs in Pune"),
+    ]
+    monkeypatch.setattr(search, "search", lambda *a, **k: found)
+    items = editor.post("/api/discover", json=body).json()
+    assert [(c["name"], c["known"]) for c in items] == [
+        ("Acme Diagnostics", True),
+        ("Zed Labs", False),
+    ]
+    assert editor.post("/api/discover", json={}).status_code == 422
+
+
+def test_candidate_names_come_from_the_right_part_of_the_title():
+    assert candidate_name("Pathology labs in Pune | Zed Labs", "zedlabs.in") == "Zed Labs"
+    assert candidate_name("Welcome", "zedlabs.in") == "Zedlabs"
+
+
+def test_scoring_against_the_test_set(db, company, research, tmp_path):
+    research(pages=SITE, people=TEAM_FACTS)
+    row = dict.fromkeys(gold.COLUMNS, "") | {
+        "company": "Acme", "website": "acme.test", "country": "IN", "sector": "healthcare",
+        "poc_name": "Vikram Shah", "poc_title": "Head, International Business",
+        "checked_by": "A", "checked_on": "2027-01-01",
+    }  # fmt: skip
+    path = tmp_path / "gold.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, gold.COLUMNS)
+        writer.writeheader()
+        writer.writerows([row, row | {"checked_by": "", "checked_on": "", "sector": "legal"}])
+    assert gold.score(db, path) == {
+        "sector": (1, 1), "contact found": (1, 1), "contact title": (1, 1),
+    }  # fmt: skip

@@ -3,6 +3,8 @@
 invite-admin EMAIL   print a link that creates an administrator (use it for the first one)
 reset-password EMAIL print a password reset link
 check-gold           validate the hand-checked test set and report its progress
+load-gold            queue research for the checked companies in the test set
+score-gold           compare finished research with the checked answers
 """
 
 import argparse
@@ -29,13 +31,19 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("invite-admin", "reset-password"):
         commands.add_parser(name).add_argument("email", type=_email)
-    commands.add_parser("check-gold")
+    for name in ("check-gold", "load-gold", "score-gold"):
+        commands.add_parser(name)
     args = parser.parse_args(argv)
 
     if args.command == "check-gold":
         return gold.report()
 
     with Session(get_engine()) as db:
+        if args.command == "load-gold":
+            print(f"Queued {gold.load(db)} checked companies. Keep the worker running.")
+            return 0
+        if args.command == "score-gold":
+            return gold.report_score(db)
         user = find_user(db, args.email)
         if args.command == "invite-admin":
             if user:

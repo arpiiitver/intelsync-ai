@@ -24,3 +24,13 @@ that SEPC really deals with will make the score more realistic.
 Check the file after editing, from the `backend` folder:
 
     uv run python -m app.cli check-gold
+
+## Scoring
+
+Use a fresh database, so that nobody's corrections are counted as the AI's work. Then:
+
+    uv run python -m app.cli load-gold     # queues research for the checked rows
+    uv run python -m app.worker            # wait until it has finished
+    uv run python -m app.cli score-gold
+
+The target is at least 90% for the sector, and for the contact's name and title.

@@ -9,7 +9,13 @@ import json
 from datetime import date
 from pathlib import Path
 
-from app.normalize import parse_website
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.jobs import enqueue
+from app.models import Company, Person, Position
+from app.normalize import normalize_name, parse_website
+from app.research.people import same_person, title_rank
 
 ROOT = Path(__file__).resolve().parent
 GOLD_FILE = ROOT.parent / "eval" / "gold_companies.csv"
@@ -77,3 +83,74 @@ def report() -> int:
     print("\n".join(problems) or "No formatting problems.")
     print(f"{total} companies listed, {checked} of {TARGET} checked by a person.")
     return 1 if problems else 0
+
+
+def checked_rows(path: Path = GOLD_FILE) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = [{k: v.strip() for k, v in row.items()} for row in csv.DictReader(handle)]
+    return [row for row in rows if row["checked_by"] and row["checked_on"]]
+
+
+def _find(db: Session, row: dict[str, str]) -> Company | None:
+    domain = parse_website(row["website"])[1]
+    return db.scalar(select(Company).where(Company.website_domain == domain))
+
+
+def load(db: Session, path: Path = GOLD_FILE) -> int:
+    """Queue research for every checked company, without giving away the answers."""
+    for row in checked_rows(path):
+        company = _find(db, row)
+        if company is None:
+            url, domain = parse_website(row["website"])
+            company = Company(
+                name=row["company"],
+                name_normalized=normalize_name(row["company"]),
+                website_url=url,
+                website_domain=domain,
+            )
+            db.add(company)
+            db.flush()
+        enqueue(db, company.id)
+    db.commit()
+    return len(checked_rows(path))
+
+
+def score(db: Session, path: Path = GOLD_FILE) -> dict[str, tuple[int, int]]:
+    """Compare research with the checked answers. Returns {measure: (right, out of)}."""
+    tally = {"sector": [0, 0], "contact found": [0, 0], "contact title": [0, 0]}
+
+    def mark(measure: str, right: bool) -> None:
+        tally[measure][0] += right
+        tally[measure][1] += 1
+
+    for row in checked_rows(path):
+        company = _find(db, row)
+        if company is None or company.last_enriched_at is None:
+            continue
+        primary = next((s for s in company.sectors if s.is_primary), None)
+        # A sector that a person chose says nothing about the AI.
+        if primary is None or primary.assigned_by == "ai":
+            mark("sector", primary is not None and primary.sector.slug == row["sector"])
+        if row["poc_name"]:
+            people = db.execute(
+                select(Person.full_name, Position.title)
+                .join(Position, Position.person_id == Person.id)
+                .where(Position.company_id == company.id, Position.is_current)
+            ).all()
+            title = next((t for name, t in people if same_person(name, row["poc_name"])), None)
+            mark("contact found", title is not None)
+            if title is not None:
+                same = normalize_name(title) == normalize_name(row["poc_title"])
+                mark("contact title", same or title_rank(title) == title_rank(row["poc_title"]))
+    return {name: (right, total) for name, (right, total) in tally.items()}
+
+
+def report_score(db: Session) -> int:
+    results = score(db)
+    if not any(total for _, total in results.values()):
+        print("Nothing to score. Check some rows, run load-gold, and let the worker finish.")
+        return 1
+    for name, (right, total) in results.items():
+        share = f"{right / total:.0%}" if total else "no data"
+        print(f"{name}: {right} of {total} ({share})")
+    return 0

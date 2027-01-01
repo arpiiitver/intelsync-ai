@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.deps import Db
-from app.routers import auth, companies, insights, people, sectors, users
+from app.routers import auth, companies, discover, insights, people, sectors, users
 
 app = FastAPI(
     title="IntelSync AI",
@@ -38,6 +38,6 @@ def health(db: Db) -> dict[str, str]:
     return {"status": "ok"}
 
 
-for module in (auth, users, sectors, companies, people, insights):
+for module in (auth, users, sectors, companies, people, insights, discover):
     api.include_router(module.router)
 app.include_router(api)
