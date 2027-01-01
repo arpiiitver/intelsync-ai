@@ -64,7 +64,7 @@ def test_company_create_search_and_count(sign_in):
     assert company["website_domain"] == "apollohospitals.com"
     assert company["country"] == "IN"
     assert company["sectors"][0]["assigned_by"] == "human"
-    assert analyst.get(f"/api/companies/{company['id']}").json() == company
+    assert company.items() <= analyst.get(f"/api/companies/{company['id']}").json().items()
 
     for query, total in [("APOLLO hosp", 1), ("apollohospitals.com", 1), ("%", 0), ("_", 0)]:
         page = analyst.get("/api/companies", params={"q": query}).json()

@@ -9,10 +9,12 @@ from pydantic import (
     EmailStr,
     Field,
     StringConstraints,
+    computed_field,
     field_validator,
 )
 
-from app.models import AiAdoption, AssignedBy, CompanyStatus, Role
+from app.freshness import Freshness, company_freshness
+from app.models import AiAdoption, AssignedBy, CompanyStatus, JobStatus, Role, SourceKind
 from app.normalize import normalize_name, parse_website
 
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
@@ -176,6 +178,53 @@ class CompanyOut(Out):
     last_enriched_at: datetime | None
     created_at: datetime
     sectors: list[CompanySectorOut]
+
+    @computed_field
+    @property
+    def freshness(self) -> Freshness:
+        return company_freshness(self.last_enriched_at)
+
+
+class ProofOut(BaseModel):
+    """Where a value came from, in the source's own words."""
+
+    source: SourceKind
+    url: str | None
+    quote: str
+    checked_at: datetime
+    confidence: float
+    by_person: bool
+    outdated: bool
+
+
+class NoteOut(BaseModel):
+    field: str
+    value: str
+    proof: ProofOut
+
+
+class JobOut(Out):
+    id: UUID
+    status: JobStatus
+    stage: str | None
+    error: str | None
+    log: list[dict[str, str]]
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class CompanyDetail(CompanyOut):
+    legal_name: str | None
+    registration_number: str | None
+    address: str | None
+    description: str | None
+    founded_year: int | None
+    employee_range: str | None
+    linkedin_url: str | None
+    proofs: dict[str, ProofOut] = {}  # by field name
+    notes: list[NoteOut] = []  # offerings, growth signals and other lists
+    job: JobOut | None = None  # the most recent research run
 
 
 class CompanyPage(BaseModel):

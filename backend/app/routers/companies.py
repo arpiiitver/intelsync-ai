@@ -2,15 +2,18 @@ from math import ceil
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.accounts import audit
 from app.deps import CurrentUser, Db, Editor
-from app.models import AssignedBy, Company, CompanySector, Sector
+from app.jobs import enqueue
+from app.models import AssignedBy, Company, CompanySector, Job, Sector, SubjectType
 from app.normalize import normalize_name, parse_website
-from app.schemas import CompanyIn, CompanyOut, CompanyPage
+from app.profile import company_detail, latest_job
+from app.research.store import add_manual
+from app.schemas import CompanyDetail, CompanyIn, CompanyOut, CompanyPage, JobOut
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
@@ -50,12 +53,28 @@ def list_companies(
     )
 
 
-@router.get("/{company_id}", response_model=CompanyOut)
-def get_company(company_id: UUID, db: Db, _: CurrentUser) -> Company:
+def find_company(company_id: UUID, db: Db) -> Company:
     company = db.get(Company, company_id)
     if company is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Company not found")
     return company
+
+
+FoundCompany = Annotated[Company, Depends(find_company)]
+
+
+@router.get("/{company_id}", response_model=CompanyDetail)
+def get_company(_: CurrentUser, company: FoundCompany, db: Db) -> CompanyDetail:
+    return company_detail(db, company)
+
+
+@router.post("/{company_id}/research", response_model=JobOut, status_code=202)
+def research_company(user: Editor, company: FoundCompany, db: Db) -> Job:
+    """Queue research. If some is already under way, return that instead."""
+    if enqueue(db, company.id, user.id):
+        audit(db, user, "company.research_requested", "company", company.id)
+        db.commit()
+    return latest_job(db, company)
 
 
 @router.post("", response_model=CompanyOut, status_code=status.HTTP_201_CREATED)
@@ -97,6 +116,15 @@ def create_company(body: CompanyIn, db: Db, user: Editor) -> Company:
         db.flush()
     except IntegrityError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE) from exc
+    entered = {"website_domain": domain, "country": body.country}
+    if body.sector_id is not None:
+        add_manual(
+            db, company, user, {"primary_sector": sector.slug},
+            (SubjectType.COMPANY_SECTOR, company.id),
+        )  # fmt: skip
+    if entered := {field: value for field, value in entered.items() if value}:
+        add_manual(db, company, user, entered)
+    enqueue(db, company.id, user.id)
     audit(db, user, "company.created", "company", company.id, name=company.name)
     db.commit()
     db.refresh(company)

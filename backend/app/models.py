@@ -378,6 +378,8 @@ class Evidence(Base):
     extracted_by: Mapped[str] = mapped_column(String(64))  # model name, provider or "human"
     created_at: Mapped[datetime] = _now()
 
+    source: Mapped[Source] = relationship(lazy="joined")
+
     __table_args__ = (
         Index(None, "subject_type", "subject_id", "field"),
         CheckConstraint("length(btrim(quote)) > 0", name="quote_not_blank"),
@@ -404,6 +406,9 @@ class Job(Base):
     status: Mapped[JobStatus] = mapped_column(_enum(JobStatus), server_default="queued")
     stage: Mapped[str | None] = mapped_column(String(32))
     error: Mapped[str | None] = mapped_column(Text)
+    log: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     requested_by: Mapped[uuid.UUID | None] = _user_fk()
     created_at: Mapped[datetime] = _now()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -458,6 +463,13 @@ class Alert(Base):
     resolved_by: Mapped[uuid.UUID | None] = _user_fk()
 
 
+class ReviewKind(enum.StrEnum):
+    SECTOR = "sector"  # the AI was unsure, or disagrees with a person
+    VALUE = "value"  # a new value conflicts with one a person entered
+    PERSON = "person"  # found somewhere other than the company's own website
+    DEPARTURE = "departure"  # no longer on the page where we found them
+
+
 class ReviewStatus(enum.StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
@@ -471,12 +483,17 @@ class Review(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     company_id: Mapped[uuid.UUID] = _company_fk()
-    evidence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evidence.id", ondelete="CASCADE"))
+    evidence_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("evidence.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[ReviewKind] = mapped_column(_enum(ReviewKind))
     reason: Mapped[str] = mapped_column(Text)
     status: Mapped[ReviewStatus] = mapped_column(_enum(ReviewStatus), server_default="pending")
     created_at: Mapped[datetime] = _now()
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[uuid.UUID | None] = _user_fk()
+
+    evidence: Mapped[Evidence] = relationship(lazy="joined")
 
 
 class SuppressionKind(enum.StrEnum):
@@ -484,6 +501,7 @@ class SuppressionKind(enum.StrEnum):
     PHONE = "phone"
     LINKEDIN = "linkedin"
     DOMAIN = "domain"
+    PERSON = "person"  # a name at one company
 
 
 class Suppression(Base):

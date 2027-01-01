@@ -17,12 +17,22 @@ services:
 
   api:
     build: backend
+    env_file: [{ path: backend/.env, required: false }]
     environment:
       INTELSYNC_DATABASE_URL: postgresql+psycopg://intelsync:intelsync@db:5432/intelsync
       INTELSYNC_COOKIE_SECURE: "false"
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: { condition: service_healthy }
+
+  worker:
+    build: backend
+    command: python -m app.worker
+    env_file: [{ path: backend/.env, required: false }] # AI and search keys
+    environment:
+      INTELSYNC_DATABASE_URL: postgresql+psycopg://intelsync:intelsync@db:5432/intelsync
+    depends_on:
+      api: { condition: service_started } # it applies database changes first
 
 volumes:
   db:

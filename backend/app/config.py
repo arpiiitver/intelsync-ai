@@ -21,6 +21,23 @@ class Settings(BaseSettings):
     login_max_failures_per_account: int = 5
     login_max_failures_per_ip: int = 30
 
+    # --- Research. Model names live here so a retired model is a settings change, not a release.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_hard_model: str = "gemini-3.8-flash"  # second opinion when the first is unsure
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    ollama_url: str = ""  # e.g. http://localhost:11434, to run a local model
+    ollama_model: str = "qwen3:4b"
+    serper_api_key: str = ""
+    hunter_api_key: str = ""
+
+    max_pages_per_company: int = 8
+    use_browser: bool = False  # open pages that need JavaScript in headless Chromium
+    browser_channel: str = ""  # "msedge" or "chrome" to use an installed browser
+    worker_threads: int = 2
+    recheck_days: int = 60  # how old a company's research may get
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -6,19 +6,16 @@ proof behind every fact.
 
 ## Status
 
-The project is being rebuilt in phases. **Phase 1 is in place; there is no AI research yet.**
+The project is being rebuilt in phases. **Phases 1 and 2 are in place.**
 
 | Phase | What it adds | State |
 |---|---|---|
 | 1. Foundation | Database, sign-in, roles, sectors, company register, tests, CI | Done, except checking the test set |
-| 2. Pipeline | Find the website, crawl it, extract facts with quotes, classify | Next |
-| 3. Contacts | People, ranking, email verification, review queue | |
+| 2. Pipeline | Find the website, crawl it, extract facts with quotes, classify | Done |
+| 3. Contacts | People, ranking, email verification, review queue | Next |
 | 4. Dashboard | Full search, company profiles with sources, CSV, Excel and PDF export | |
 | 5. Freshness | Scheduled re-checks, change history, alerts | |
 | 6. Launch | Bulk discovery, security review, deployment, user guide | |
-
-`python-pipeline/` is the old research code. It does not run any more and is kept only as a
-reference until phase 2 replaces it.
 
 ## Run it locally
 
@@ -35,7 +32,13 @@ uv run python -m app.cli invite-admin you@example.com   # prints your sign-up li
 uv run uvicorn app.main:app --reload
 ```
 
-In a second terminal:
+Research runs in its own process. Add at least one AI key to `backend/.env`, then:
+
+```bash
+cd backend && uv run python -m app.worker
+```
+
+In another terminal:
 
 ```bash
 cd frontend
@@ -74,6 +77,8 @@ CI runs the same checks on every pull request.
 |---|---|
 | `backend/app/models.py` | Database schema, and the "no fact without proof" rules |
 | `backend/app/routers/` | API routes |
+| `backend/app/research/` | Crawling, AI extraction, proof checking and saving |
+| `backend/app/worker.py` | Runs queued research |
 | `backend/migrations/` | Database migrations and the sector list |
 | `backend/eval/` | Hand-checked accuracy test set, and how to check it |
 | `frontend/src/` | React and TypeScript web app |
