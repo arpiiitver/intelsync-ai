@@ -6,14 +6,14 @@ proof behind every fact.
 
 ## Status
 
-The project is being rebuilt in phases. **Phases 1 and 2 are in place.**
+The project is being rebuilt in phases. **Phases 1 to 3 are in place.**
 
 | Phase | What it adds | State |
 |---|---|---|
 | 1. Foundation | Database, sign-in, roles, sectors, company register, tests, CI | Done, except checking the test set |
 | 2. Pipeline | Find the website, crawl it, extract facts with quotes, classify | Done |
-| 3. Contacts | People, ranking, email verification, review queue | Next |
-| 4. Dashboard | Full search, company profiles with sources, CSV, Excel and PDF export | |
+| 3. Contacts | People, ranking, email verification, review queue | Done |
+| 4. Dashboard | Full search, company profiles with sources, CSV, Excel and PDF export | Next |
 | 5. Freshness | Scheduled re-checks, change history, alerts | |
 | 6. Launch | Bulk discovery, security review, deployment, user guide | |
 

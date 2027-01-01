@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -14,8 +14,19 @@ from pydantic import (
 )
 
 from app.freshness import Freshness, company_freshness
-from app.models import AiAdoption, AssignedBy, CompanyStatus, JobStatus, Role, SourceKind
-from app.normalize import normalize_name, parse_website
+from app.models import (
+    AiAdoption,
+    AssignedBy,
+    CompanyStatus,
+    ContactKind,
+    ContactStatus,
+    JobStatus,
+    ReviewKind,
+    Role,
+    SourceKind,
+    SuppressionKind,
+)
+from app.normalize import normalize_name, normalize_person, parse_website
 
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
 Password = Annotated[str, Field(min_length=12, max_length=200)]
@@ -214,6 +225,27 @@ class JobOut(Out):
     finished_at: datetime | None
 
 
+class ContactOut(Out):
+    id: UUID
+    kind: ContactKind
+    value: str
+    status: ContactStatus
+    checked_at: datetime | None
+    proof: ProofOut | None = None
+
+
+class PersonOut(BaseModel):
+    position_id: UUID
+    name: str
+    title: str
+    rank: int | None  # 1 is the best person to contact
+    is_current: bool
+    linkedin_url: str | None
+    last_verified_at: datetime | None
+    proof: ProofOut | None
+    contacts: list[ContactOut]
+
+
 class CompanyDetail(CompanyOut):
     legal_name: str | None
     registration_number: str | None
@@ -224,6 +256,10 @@ class CompanyDetail(CompanyOut):
     linkedin_url: str | None
     proofs: dict[str, ProofOut] = {}  # by field name
     notes: list[NoteOut] = []  # offerings, growth signals and other lists
+    people: list[PersonOut] = []
+    former_people: list[PersonOut] = []
+    contacts: list[ContactOut] = []  # not tied to one person, such as info@
+    open_reviews: int = 0
     job: JobOut | None = None  # the most recent research run
 
 
@@ -232,3 +268,64 @@ class CompanyPage(BaseModel):
     total: int
     page: int
     pages: int
+
+
+class PersonIn(Input):
+    name: Name
+    title: Name
+    email: Email | None = None
+    linkedin_url: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True,
+                max_length=300,
+                pattern=r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[^\s/?#]+/?$",
+            ),
+        ]
+        | None
+    ) = None
+
+    @field_validator("name")
+    @classmethod
+    def full_name(cls, value: str) -> str:
+        if len(normalize_person(value).split()) < 2:
+            raise ValueError("Enter a first and last name")
+        return value
+
+
+class EraseIn(Input):
+    reason: _text(500)
+
+
+class ReviewOut(BaseModel):
+    id: UUID
+    kind: ReviewKind
+    reason: str
+    created_at: datetime
+    company_id: UUID
+    company_name: str
+    field: str
+    proposed: str
+    current: str | None
+    person_name: str | None
+    proof: ProofOut
+
+
+class ReviewPage(BaseModel):
+    items: list[ReviewOut]
+    total: int
+    page: int
+
+
+class SuppressionIn(Input):
+    kind: Literal["email", "phone", "linkedin", "domain"]
+    value: _text(320, 3)
+    reason: _text(500)
+
+
+class SuppressionOut(Out):
+    id: UUID
+    kind: SuppressionKind
+    reason: str | None
+    created_at: datetime

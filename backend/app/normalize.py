@@ -21,6 +21,17 @@ def normalize_name(name: str) -> str:
     return " ".join(words)
 
 
+_HONORIFICS = {"mr", "mrs", "ms", "miss", "dr", "prof", "shri", "smt", "sri", "ca", "cs", "adv"}
+
+
+def normalize_person(name: str) -> str:
+    """ "Dr. Priya R. Sharma" -> "priya r sharma"."""
+    words = normalize_name(name).split()
+    while len(words) > 2 and words[0] in _HONORIFICS:
+        words.pop(0)
+    return " ".join(words)
+
+
 def parse_website(raw: str) -> tuple[str, str]:
     """Return (url, domain) for a website typed by a person, or raise ValueError."""
     raw = raw.strip()

@@ -105,7 +105,7 @@ def entered_by_person(
 
 def open_review(
     db: Session, company: Company, kind: ReviewKind, evidence: Evidence, reason: str
-) -> None:
+) -> bool:
     """Ask a person to decide, unless they already decided, or are deciding, the same thing."""
     same = db.scalar(
         select(Review.id)
@@ -123,6 +123,7 @@ def open_review(
     if same is None:
         db.add(Review(company_id=company.id, evidence_id=evidence.id, kind=kind, reason=reason))
         db.flush()
+    return same is None
 
 
 def record_change(
@@ -210,9 +211,9 @@ def replace_notes(db: Session, company: Company, field: str) -> None:
 
 
 def prune(db: Session, company: Company) -> None:
-    """Keep the newest proof of each value and drop page copies that nothing refers to.
+    """Keep the newest proof of each value, and only the quoted parts of pages.
 
-    Old pages hold personal data, so they are not kept longer than they are useful.
+    Whole pages hold personal data that nobody asked for, so they are not kept after a run.
     """
     in_use = select(Review.evidence_id).where(Review.company_id == company.id)
     in_change = select(Change.evidence_id).where(
@@ -247,3 +248,9 @@ def prune(db: Session, company: Company) -> None:
             Source.id.not_in(select(Evidence.source_id).where(Evidence.company_id == company.id)),
         )
     )
+    for source in db.scalars(
+        select(Source).where(Source.company_id == company.id, Source.kind != SourceKind.MANUAL)
+    ):
+        quotes = db.scalars(select(Evidence.quote).where(Evidence.source_id == source.id))
+        source.content = "\n".join(sorted(set(quotes)))
+    db.flush()

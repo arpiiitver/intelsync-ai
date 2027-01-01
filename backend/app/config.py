@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen3:4b"
     serper_api_key: str = ""
     hunter_api_key: str = ""
+    hunter_lookups_per_company: int = 2  # each one costs a credit
 
     max_pages_per_company: int = 8
     use_browser: bool = False  # open pages that need JavaScript in headless Chromium

@@ -29,9 +29,11 @@ from app.models import (
     Source,
     SourceKind,
     SubjectType,
+    SuppressionKind,
 )
 from app.normalize import parse_website
-from app.research import extract, llm, search
+from app.privacy import is_suppressed, sweep
+from app.research import contacts, extract, llm, people, search
 from app.research.extract import MIN_SECTOR_CONFIDENCE, Profile, Proof
 from app.research.store import (
     add_evidence,
@@ -57,6 +59,7 @@ class Research:
         self.company = company
         self.crawler = crawler
         self.sources: list[Source] = []
+        self.problem: str | None = None  # set by a stage that failed part way, but saved some work
         self.url = company.website_url or ""  # the address being read
 
     # --- Running ------------------------------------------------------------
@@ -67,6 +70,9 @@ class Research:
             ("reading", self.read_pages, True),
             ("news", self.read_news, False),
             ("facts", self.extract_profile, True),
+            ("people", self.find_people, False),
+            ("contacts", self.find_contacts, False),
+            ("emails", self.check_emails, False),
         ]
         failures = 0
         for name, stage, required in stages:
@@ -76,7 +82,12 @@ class Research:
             try:
                 with self.db.begin_nested():
                     message = stage()
-                self._log(name, "done", message)
+                if not self.problem:
+                    self._log(name, "done", message)
+                    continue
+                message, self.problem = self.problem, None
+                failures += 1
+                self._log(name, "failed", message)
                 continue
             except (StageFailed, FetchError, llm.LlmError, search.SearchError) as exc:
                 message = str(exc)
@@ -98,6 +109,7 @@ class Research:
         self.db.commit()
 
     def _finish(self, status: JobStatus, error: str | None) -> None:
+        sweep(self.db, self.company)
         prune(self.db, self.company)
         self.job.status = status
         self.job.error = error
@@ -139,6 +151,8 @@ class Research:
         )
         if other:
             raise StageFailed(f"{domain} already belongs to {other} in the register.")
+        if is_suppressed(self.db, SuppressionKind.DOMAIN, domain):
+            raise StageFailed(f"{domain} asked not to be listed.")
 
     def read_pages(self) -> str:
         home = self.crawler.page(self.url)
@@ -178,6 +192,53 @@ class Research:
             proof = Proof(source, r.snippet or r.title)
             add_evidence(self.db, self.company, proof, "news", title, by="serper")
         return f"Found {len(items)} news item{'s' if len(items) != 1 else ''}"
+
+    def find_people(self) -> str:
+        sources = list(self.sources)
+        if get_settings().serper_api_key:
+            sources += self._search_people()
+        sources = people.people_sources(sources)
+        prompt = people.people_prompt(self.company, sources)
+        answer, model = llm.ask(people.People, people.PEOPLE_SYSTEM, prompt)
+        published, proposed = people.save_people(
+            self.db, self.company, sources, answer.people, model
+        )
+        waiting = f", {proposed} to review" if proposed else ""
+        return f"Found {published} {'person' if published == 1 else 'people'}{waiting}"
+
+    def _search_people(self) -> list[Source]:
+        """What the search engine shows of public LinkedIn profiles. LinkedIn is not visited."""
+        name = self.company.name
+        query = (
+            f'site:linkedin.com/in "{name}" '
+            '("international business" OR "business development" OR exports OR CEO OR founder)'
+        )
+        try:
+            results = search.search(query, country=self.company.country)
+        except search.SearchError as exc:
+            self.problem = str(exc)
+            return []
+        return [
+            self._add_source(SourceKind.SEARCH, r.url, f"{r.title}\n{r.snippet}")
+            for r in results
+            if name.casefold() in f"{r.title} {r.snippet}".casefold() and "/in/" in r.url
+        ][:6]
+
+    def find_contacts(self) -> str:
+        emails, phones = contacts.save_published(self.db, self.company, self.sources)
+        contacts.save_linkedin(self.db, self.company, self.sources)
+        return f"Found {emails} published email{'s' if emails != 1 else ''}, {phones} phone" + (
+            "s" if phones != 1 else ""
+        )
+
+    def check_emails(self) -> str:
+        s = get_settings()
+        lookups = s.hunter_lookups_per_company if s.hunter_api_key else 0
+        verified, guessed, self.problem = contacts.find_emails(
+            self.db, self.company, self._add_source, lookups=lookups
+        )
+        off = "" if s.hunter_api_key else " (email checking is not set up)"
+        return f"Verified {verified}, guessed {guessed}{off}"
 
     def extract_profile(self) -> str:
         sectors = list(

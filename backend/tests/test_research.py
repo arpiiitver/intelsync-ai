@@ -16,7 +16,6 @@ from app.models import (
     Company,
     CompanyStatus,
     Evidence,
-    Job,
     JobStatus,
     Review,
     ReviewKind,
@@ -25,125 +24,11 @@ from app.models import (
     Source,
     SourceKind,
 )
-from app.normalize import normalize_name
 from app.research import extract, llm, pipeline, search, store
-from app.research.extract import AiUse, Fact, Profile, SectorChoice
+from app.research.extract import Fact, Profile
 from app.research.text import Page, excerpt, has_quote, parse_html
-from app.research.web import Crawler, FetchError, choose_links, public_client
-
-HOME = """<html><head><title>Acme Diagnostics</title></head><body>
-<p>Acme Diagnostics runs pathology labs for hospitals across India and the Gulf.</p>
-<p>Founded in 1999 in Pune. We have 450 employees.</p>
-<p>We use machine learning to read blood slides faster.</p>
-<p>In 2026 we opened a new laboratory in Dubai.</p>
-<a href="/about">About us</a> <a href="/careers">Careers</a> <a href="https://else.test/about">x</a>
-<footer>CIN: U85110PN1999PTC123456 <a href="mailto:hello@acme.test">Email</a> © 2026 Acme</footer>
-</body></html>"""
-ABOUT = (
-    "<p>Acme Diagnostics Private Limited is registered at 4 Lab Road, Pune 411001, India.</p>" * 2
-)
-
-NONE = Fact(value="", quote="", page=0)
-
-
-def profile(**changes) -> Profile:
-    values = {
-        "website_belongs_to_company": True,
-        "mismatch_reason": "",
-        "legal_name": Fact(
-            value="Acme Diagnostics Private Limited",
-            quote="Acme Diagnostics Private Limited is registered",
-            page=2,
-        ),
-        "description": Fact(
-            value="Runs pathology labs.", quote="runs pathology labs for hospitals", page=1
-        ),
-        "founded_year": Fact(value="1999", quote="Founded in 1999 in Pune", page=1),
-        "city": Fact(value="Pune", quote="Founded in 1999 in Pune", page=1),
-        "country_code": Fact(value="IN", quote="Pune 411001, India", page=2),
-        "address": NONE,
-        "employees": Fact(value="450", quote="We have 450 employees", page=1),
-        "offerings": [Fact(value="Pathology", quote="runs pathology labs for hospitals", page=1)],
-        "growth_signals": [
-            Fact(value="New Dubai lab", quote="we opened a new laboratory in Dubai", page=1)
-        ],
-        "positioning": NONE,
-        "export_relevance": NONE,
-        "closed_or_acquired": NONE,
-        "primary_sector": SectorChoice(
-            slug="healthcare", confidence=0.95, reason="Runs labs",
-            quote="runs pathology labs for hospitals", page=1,
-        ),
-        "secondary_sectors": [],
-        "ai_use": AiUse(
-            level="uses_ai", quote="We use machine learning to read blood slides", page=1
-        ),
-    }  # fmt: skip
-    return Profile(**{**values, **changes})
-
-
-@pytest.fixture(autouse=True)
-def fast_crawl(monkeypatch):
-    monkeypatch.setattr("app.research.web.DELAY_SECONDS", 0)
-
-
-@pytest.fixture
-def healthcare(db):
-    """The slug the tests use, whatever the official sector list calls it."""
-    sector = db.scalar(select(Sector).where(Sector.slug == "healthcare"))
-    if sector is None:
-        sector = Sector(slug="healthcare", name="Test healthcare", position=99)
-        db.add(sector)
-        db.commit()
-    return sector
-
-
-@pytest.fixture
-def company(db):
-    c = Company(
-        name="Acme Diagnostics",
-        name_normalized=normalize_name("Acme Diagnostics"),
-        website_url="https://acme.test/",
-        website_domain="acme.test",
-    )
-    db.add(c)
-    db.commit()
-    return c
-
-
-PAGES = {"/": HOME, "/about": ABOUT, "/robots.txt": None}
-
-
-def crawler(pages=PAGES) -> Crawler:
-    def handle(request: httpx.Request) -> httpx.Response:
-        body = pages.get(request.url.path)
-        if isinstance(body, httpx.Response):
-            return body
-        return httpx.Response(200 if body else 404, html=body or "")
-
-    transport = httpx.MockTransport(handle)
-    return Crawler(httpx.Client(transport=transport, follow_redirects=True))
-
-
-@pytest.fixture
-def research(db, company, healthcare, monkeypatch):
-    """Run research with a scripted AI answer and return the finished job."""
-
-    def go(answer=None, pages=PAGES, who=company) -> Job:
-        def ask(model, system, prompt, hard=False, client=None):
-            if isinstance(answer, Exception):
-                raise answer
-            return answer or profile(), "test-model"
-
-        monkeypatch.setattr(llm, "ask", ask)
-        jobs.enqueue(db, who.id)
-        job = jobs.claim(db)
-        with crawler(pages) as c:
-            pipeline.Research(db, job, who, c).run()
-        return job
-
-    return go
-
+from app.research.web import FetchError, choose_links, public_client
+from tests.sample import ABOUT, HOME, NONE, PAGES, crawler, profile
 
 # --- Text and quotes --------------------------------------------------------
 

@@ -1,12 +1,30 @@
 """Gathering everything known about one company, with its proof."""
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.freshness import is_outdated
-from app.models import Company, Evidence, Job, SubjectType
+from app.models import (
+    Company,
+    ContactPoint,
+    ContactStatus,
+    Evidence,
+    Job,
+    Review,
+    ReviewStatus,
+    SubjectType,
+)
+from app.research.people import company_positions
 from app.research.store import HUMAN
-from app.schemas import CompanyDetail, CompanyOut, JobOut, NoteOut, ProofOut
+from app.schemas import (
+    CompanyDetail,
+    CompanyOut,
+    ContactOut,
+    JobOut,
+    NoteOut,
+    PersonOut,
+    ProofOut,
+)
 
 NOTE_FIELDS = ("offering", "growth_signal", "positioning", "export_relevance", "news")
 
@@ -63,5 +81,64 @@ def company_detail(db: Session, company: Company) -> CompanyDetail:
         },
         proofs=proofs,
         notes=notes,
+        **_people(db, company),
+        open_reviews=db.scalar(
+            select(func.count()).where(
+                Review.company_id == company.id, Review.status == ReviewStatus.PENDING
+            )
+        ),
         job=JobOut.model_validate(job) if job else None,
     )  # fmt: skip
+
+
+# Most trustworthy first.
+_CONTACT_ORDER = [
+    ContactStatus.VERIFIED,
+    ContactStatus.PUBLISHED,
+    ContactStatus.RISKY,
+    ContactStatus.GUESSED,
+    ContactStatus.INVALID,
+]
+
+
+def _people(db: Session, company: Company) -> dict[str, list]:
+    proofs: dict[tuple[str, str], ProofOut] = {}
+    for e in db.scalars(
+        select(Evidence)
+        .where(
+            Evidence.company_id == company.id,
+            Evidence.subject_type.in_([SubjectType.POSITION, SubjectType.CONTACT_POINT]),
+            Evidence.field.in_(["title", "email", "phone"]),
+        )
+        .order_by(Evidence.created_at.desc())
+    ):
+        proofs.setdefault((e.subject_type, e.subject_id), proof_out(e))
+
+    by_person: dict[object, list[ContactOut]] = {}
+    contacts = db.scalars(select(ContactPoint).where(ContactPoint.company_id == company.id)).all()
+    for c in sorted(contacts, key=lambda c: (_CONTACT_ORDER.index(c.status), c.kind, c.value)):
+        out = ContactOut.model_validate(c)
+        out.proof = proofs.get((SubjectType.CONTACT_POINT, str(c.id)))
+        by_person.setdefault(c.person_id, []).append(out)
+
+    people = [
+        PersonOut(
+            position_id=position.id,
+            name=person.full_name,
+            title=position.title,
+            rank=position.poc_rank,
+            is_current=position.is_current,
+            linkedin_url=person.linkedin_url,
+            last_verified_at=position.last_verified_at,
+            proof=proofs.get((SubjectType.POSITION, str(position.id))),
+            contacts=by_person.get(person.id, []),
+        )
+        for position, person in company_positions(db, company)
+        # A role that was never confirmed is only a proposal; it lives in the review queue.
+        if position.is_current or position.last_verified_at
+    ]
+    return {
+        "people": [p for p in people if p.is_current],
+        "former_people": [p for p in people if not p.is_current],
+        "contacts": by_person.get(None, []),
+    }

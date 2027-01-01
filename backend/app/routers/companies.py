@@ -9,8 +9,9 @@ from sqlalchemy.exc import IntegrityError
 from app.accounts import audit
 from app.deps import CurrentUser, Db, Editor
 from app.jobs import enqueue
-from app.models import AssignedBy, Company, CompanySector, Job, Sector, SubjectType
+from app.models import AssignedBy, Company, CompanySector, Job, Sector, SubjectType, SuppressionKind
 from app.normalize import normalize_name, parse_website
+from app.privacy import is_suppressed
 from app.profile import company_detail, latest_job
 from app.research.store import add_manual
 from app.schemas import CompanyDetail, CompanyIn, CompanyOut, CompanyPage, JobOut
@@ -96,6 +97,8 @@ def create_company(body: CompanyIn, db: Db, user: Editor) -> Company:
                 status.HTTP_409_CONFLICT,
                 "A company with this name already exists. Add a website to tell them apart.",
             )
+    if domain and is_suppressed(db, SuppressionKind.DOMAIN, domain):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This company asked not to be listed")
     company = Company(
         name=body.name,
         name_normalized=normalized,

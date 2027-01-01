@@ -14,13 +14,18 @@ import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import create_engine, make_url, text  # noqa: E402
+from sqlalchemy import create_engine, make_url, select, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
+from app import jobs  # noqa: E402
 from app.db import get_db, get_engine  # noqa: E402
 from app.main import CLIENT_HEADER, app  # noqa: E402
-from app.models import Role, User  # noqa: E402
+from app.models import Company, Job, Role, Sector, User  # noqa: E402  # noqa: E402
+from app.normalize import normalize_name  # noqa: E402
+from app.research import llm, pipeline  # noqa: E402
+from app.research.people import People  # noqa: E402
 from app.security import hash_password  # noqa: E402
+from tests.sample import PAGES, crawler, profile  # noqa: E402
 
 PASSWORD = "correct horse battery"
 PASSWORD_HASH = hash_password(PASSWORD)  # hashed once because hashing is slow on purpose
@@ -98,5 +103,59 @@ def sign_in(new_client, make_user):
         r = c.post("/api/auth/login", json={"email": email, "password": PASSWORD})
         assert r.status_code == 200, r.text
         return c
+
+    return go
+
+
+# --- Research ------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def fast_crawl(monkeypatch):
+    monkeypatch.setattr("app.research.web.DELAY_SECONDS", 0)
+
+
+@pytest.fixture
+def healthcare(db):
+    """The slug the tests use, whatever the official sector list calls it."""
+    sector = db.scalar(select(Sector).where(Sector.slug == "healthcare"))
+    if sector is None:
+        sector = Sector(slug="healthcare", name="Test healthcare", position=99)
+        db.add(sector)
+        db.commit()
+    return sector
+
+
+@pytest.fixture
+def company(db):
+    c = Company(
+        name="Acme Diagnostics",
+        name_normalized=normalize_name("Acme Diagnostics"),
+        website_url="https://acme.test/",
+        website_domain="acme.test",
+    )
+    db.add(c)
+    db.commit()
+    return c
+
+
+@pytest.fixture
+def research(db, company, healthcare, monkeypatch):
+    """Run research with a scripted AI answer and return the finished job."""
+
+    def go(answer=None, pages=PAGES, who=company, people=()) -> Job:
+        def ask(model, system, prompt, hard=False, client=None):
+            if isinstance(answer, Exception):
+                raise answer
+            if model is People:
+                return People(people=list(people)), "test-model"
+            return answer or profile(), "test-model"
+
+        monkeypatch.setattr(llm, "ask", ask)
+        jobs.enqueue(db, who.id)
+        job = jobs.claim(db)
+        with crawler(pages) as c:
+            pipeline.Research(db, job, who, c).run()
+        return job
 
     return go
