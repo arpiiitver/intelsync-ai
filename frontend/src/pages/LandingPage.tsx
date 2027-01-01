@@ -102,15 +102,15 @@ function Layers() {
 export default function LandingPage() {
   return (
     <div className="overflow-x-clip">
-      <header className="relative bg-night text-white min-h-[min(100dvh,56rem)] flex flex-col overflow-hidden">
-        <div className="absolute inset-y-0 right-0 w-full lg:w-[68%] lg:translate-x-[8%] max-lg:top-[46%] max-lg:h-[62%] max-lg:inset-y-auto">
+      <header className="relative bg-night text-white lg:min-h-[min(100dvh,56rem)] flex flex-col overflow-hidden">
+        <div className="hero-globe">
           <Suspense fallback={null}><Globe className="w-full h-full" /></Suspense>
         </div>
         <div className="relative w-full max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between">
           <Brand light />
           <Link to="/login" className="btn border-white/25 text-white hover:bg-white/10">Sign in</Link>
         </div>
-        <div className="relative flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 flex flex-col justify-start lg:justify-center pt-10 lg:pt-0 pb-24 pointer-events-none">
+        <div className="relative lg:flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 flex flex-col justify-start lg:justify-center pt-10 lg:pt-0 pb-4 lg:pb-10 pointer-events-none">
           <h1 className="rise text-[2.75rem] sm:text-6xl lg:text-7xl tracking-[-0.04em] leading-[1.02]">
             Know who<br />to call.<br />See the proof.
           </h1>

@@ -58,7 +58,7 @@ export default function Reviews() {
   if (reviews.data && page > pages) setPage(pages);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <PageTitle title="Review">
         Findings that research was unsure about, or that disagree with what a person entered.
         Nothing here is used until someone decides.

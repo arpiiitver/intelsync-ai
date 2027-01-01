@@ -31,7 +31,7 @@ export default function Alerts() {
   if (alerts.data && page > pages) setPage(pages);
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <PageTitle
         title="Alerts"
         actions={

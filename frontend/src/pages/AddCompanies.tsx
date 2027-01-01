@@ -226,7 +226,7 @@ const WAYS: { id: string; label: string; view: () => ReactNode }[] = [
 export default function AddCompanies() {
   const [way, setWay] = useState('find');
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6">
       <PageTitle title="Add companies">Research starts by itself once a company is added.</PageTitle>
       <div role="group" aria-label="How to add companies" className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-surface-2">
         {WAYS.map((w) => (

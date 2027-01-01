@@ -118,7 +118,7 @@ export default function Dashboard() {
 
       {system.data && user?.role === 'admin' && <Setup system={system.data} />}
 
-      <div className="grid lg:grid-cols-[1.7fr_1fr] gap-6 items-start">
+      <div className="grid lg:grid-cols-[1.7fr_1fr] gap-6">
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg mb-4">Companies by main sector</h2>
           {s.sectors.length ? (
@@ -127,7 +127,7 @@ export default function Dashboard() {
             <p className="text-sm text-muted">Sectors appear here once companies have been researched.</p>
           )}
         </section>
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6">
           <section className="card p-5 sm:p-6">
             <h2 className="text-lg mb-4">How current the records are</h2>
             <Split
@@ -140,7 +140,7 @@ export default function Dashboard() {
               })).sort((a, b) => ['fresh', 'due', 'stale', 'never'].indexOf(a.id) - ['fresh', 'due', 'stale', 'never'].indexOf(b.id))}
             />
           </section>
-          <section className="card p-5 sm:p-6">
+          <section className="card p-5 sm:p-6 flex-1">
             <h2 className="text-lg mb-3">AI use</h2>
             <ul className="-mx-2">
               {(['ai_specialist', 'uses_ai', 'none_found', 'unknown'] as const).map((id) => (
@@ -158,7 +158,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6 items-start">
+      <div className="grid lg:grid-cols-2 gap-6">
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg mb-3">Latest research</h2>
           <ErrorNote error={activity.error} />

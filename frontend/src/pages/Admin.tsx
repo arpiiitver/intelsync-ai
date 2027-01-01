@@ -327,7 +327,7 @@ function OptOuts() {
 
 export default function Admin() {
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <PageTitle title="Admin" />
       <Invites />
       <People />

@@ -27,12 +27,14 @@ function ContactLine({ contact }: { contact: Contact }) {
         <span className="line-through text-muted break-all">{contact.value}</span>
       )}
       </span>
+      <span className="inline-flex items-center gap-2">
       {contact.kind === 'email' && (
         <Badge tone={EMAIL_STATUS[contact.status].tone} title={EMAIL_STATUS[contact.status].help}>
           {EMAIL_STATUS[contact.status].label}
         </Badge>
       )}
       <ProofMark proof={contact.proof} of={contact.value} />
+      </span>
     </li>
   );
 }
@@ -471,7 +473,7 @@ export default function CompanyProfile() {
           )}
           <div className="no-print"><History id={id} /></div>
           {user?.role === 'admin' && (
-            <button type="button" className="btn btn-plain no-print !text-bad" onClick={() => setOpen('delete')}>Delete this company</button>
+            <button type="button" className="btn btn-danger w-full no-print" onClick={() => setOpen('delete')}>Delete this company</button>
           )}
         </div>
       </div>

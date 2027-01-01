@@ -85,7 +85,7 @@
 
 @layer base {
   *, ::before, ::after, ::backdrop { border-color: var(--line); }
-  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  html { scrollbar-gutter: stable; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -185,6 +185,7 @@
 /* --- Proof: the quote behind a value ------------------------------------- */
 
 .proof-mark {
+  position: relative; /* keeps the touch area below on the mark, not over the whole page */
   display: inline-grid;
   place-items: center;
   width: 1.375rem;
@@ -277,6 +278,26 @@ dialog.sheet[open]::backdrop { background: rgb(4 16 31 / 0.55); }
 @keyframes ping-dot { to { transform: scale(2.4); opacity: 0; } }
 .live-dot { position: relative; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--saffron); }
 .live-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: ping-dot 1.4s var(--ease-out) infinite; }
+
+/* --- The globe on the landing page -------------------------------------------- */
+
+/* On small screens it follows the buttons and sinks a little below the fold of the header. */
+.hero-globe { order: 1; height: min(100vw, 32rem); margin-bottom: -4rem; }
+@media (min-width: 64rem) {
+  /* --ball is the globe itself. The canvas is larger, to leave room for the glow and routes.
+     The ball's right edge sits on the page's right margin, in line with the Sign in button. */
+  .hero-globe {
+    --ball: min(100dvh - 12rem, 44rem, (min(100vw, 80rem) - 4rem) * 0.5);
+    --canvas: calc(var(--ball) * 1.242);
+    position: absolute;
+    order: 0;
+    margin: 0;
+    inset-inline: auto calc(max(0px, (100% - 80rem) / 2) + 2rem - var(--ball) * 0.121);
+    top: calc(50% + 1.25rem - var(--canvas) / 2);
+    width: var(--canvas);
+    height: var(--canvas);
+  }
+}
 
 /* --- The layered page on the landing page ----------------------------------- */
 

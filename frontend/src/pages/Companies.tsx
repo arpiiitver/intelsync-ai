@@ -158,7 +158,7 @@ export default function Companies() {
   const select = (key: string, label: string, options: [string, string][]) => (
     <select
       aria-label={label}
-      className={`input sm:!w-auto sm:max-w-52 text-sm ${params.get(key) ? '!border-link font-semibold' : ''}`}
+      className={`input text-sm ${params.get(key) ? '!border-link font-semibold' : ''}`}
       value={params.get(key) ?? ''}
       onChange={(e) => set(key, e.target.value)}
     >
@@ -192,7 +192,7 @@ export default function Companies() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
           {select('sector_id', 'Any sector', (sectors.data ?? []).map((s) => [String(s.id), s.name]))}
           {select('reach', 'Any contact', [['person', 'Has a named contact'], ['verified', 'Has a verified email'], ['none', 'No contact yet']])}
           {select('freshness', 'Any age', Object.entries(FRESHNESS).map(([id, f]) => [id, f.label]))}
@@ -200,7 +200,7 @@ export default function Companies() {
           {select('status', 'Any status', Object.entries(STATUS).map(([id, s]) => [id, s.label]))}
           {select('needs_review', 'Any review', [['true', 'Needs a decision']])}
           {active.length > 0 && (
-            <button type="button" className="btn btn-plain" onClick={clear}><X size={16} aria-hidden /> Clear</button>
+            <button type="button" className="btn btn-plain justify-self-start" onClick={clear}><X size={16} aria-hidden /> Clear</button>
           )}
         </div>
       </div>
@@ -224,7 +224,7 @@ export default function Companies() {
         <>
           <div className="flex flex-wrap items-center min-h-8 gap-3 text-sm text-muted">
             <p aria-live="polite">{plural(companies.data.total, 'company', 'companies')}</p>
-            <span className="ml-auto order-last">
+            <span className="ml-auto order-last w-48">
               {select('sort', 'Newest first', [['name', 'By name'], ['checked', 'Oldest check first']])}
             </span>
             {selected.size > 0 && (
