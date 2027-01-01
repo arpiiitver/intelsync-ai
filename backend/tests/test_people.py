@@ -37,7 +37,7 @@ SITE = {
 
 
 def fact(name, title, page=2) -> PersonFact:
-    return PersonFact(name=name, title=title, quote=f"{name}\n{title}", page=page)
+    return PersonFact(name=name, title=title, page=page)
 
 
 ASHA = fact("Asha Rao", "Managing Director")
@@ -77,11 +77,19 @@ def test_title_ranking(title, rank):
 
 
 def test_a_title_must_belong_to_the_name():
-    page = Source(kind="website", url="u", content="Asha Rao\nVikram Shah\nManaging Director")
-    wrong = PersonFact(name="Asha Rao", title="Managing Director", quote=page.content, page=1)
-    assert prove_person([page], wrong, ["Asha Rao", "Vikram Shah"]) is None
-    made_up = fact("Asha Rao", "Managing Director", 1)
-    assert prove_person([page], made_up, ["Asha Rao"]) is None
+    text = "Asha Rao\nVikram Shah\nManaging  Director\nRead more\nNeel Gupta\nVP – Sales"
+    page = Source(kind="website", url="u", content=text)
+    names = ["Asha Rao", "Vikram Shah", "Neel Gupta"]
+
+    def quote(name, title):
+        proof = prove_person([page], fact(name, title, 1), names)
+        return proof and proof.quote
+
+    assert quote("Vikram Shah", "managing director") == "Vikram Shah\nManaging  Director"
+    assert quote("Neel Gupta", "VP - Sales") == "Neel Gupta\nVP – Sales"
+    assert quote("Asha Rao", "Managing Director") is None  # Vikram's
+    assert quote("Asha Rao", "Chief Executive") is None  # not on the page
+    assert quote("Asha", "Managing Director") is None  # half a name
 
 
 def test_names_match_with_or_without_middle_names():
@@ -167,7 +175,7 @@ def test_people_from_search_need_approval(db, company, research, monkeypatch, si
         return [search.Result(title, "https://in.linkedin.com/in/ravi-iyer", "Pune")]
 
     monkeypatch.setattr(search, "search", fake)
-    ravi = PersonFact(name="Ravi Iyer", title="Export Manager", quote=title, page=3)
+    ravi = PersonFact(name="Ravi Iyer", title="Export Manager", page=3)
     research(pages=SITE, people=(ravi,))
     body = detail()
     assert body["people"] == [] and body["open_reviews"] == 1

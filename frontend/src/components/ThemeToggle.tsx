@@ -10,13 +10,9 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="p-2 rounded-lg hover:bg-[var(--surface-hover)]"
+      className="p-2 rounded-lg hover:bg-current/10"
     >
-      {dark ? (
-        <Sun size={18} style={{ color: 'var(--orange)' }} />
-      ) : (
-        <Moon size={18} style={{ color: 'var(--muted)' }} />
-      )}
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
     </button>
   );
 }

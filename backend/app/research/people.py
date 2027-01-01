@@ -39,7 +39,6 @@ from app.research.text import comparable, has_quote
 class PersonFact(Strict):
     name: str
     title: str
-    quote: str
     page: int
 
 
@@ -56,8 +55,7 @@ Rules:
 customers, authors of testimonials, people at other companies and people who have left.
 - name: the full name as written, without Mr, Ms or Dr.
 - title: the job title exactly as written on the page.
-- quote: one short passage copied exactly from a single page that contains both the name and the \
-title. page: that page's number.
+- page: the number of the page that shows both the name and the title.
 - List at most 15 people. Prefer those in international business, exports, business development, \
 sales and partnerships, then the chief executive, founders and other senior leaders.
 - If the pages name nobody, return an empty list."""
@@ -81,22 +79,40 @@ def people_prompt(company: Company, sources: list[Source]):
     return lambda max_chars: pages_block(sources, max_chars - len(task)) + task
 
 
+def _words(text: str) -> re.Pattern[str]:
+    """Matches the text whatever its spacing, letter case or kind of dash."""
+    parts = [re.escape(word) for word in text.split()]
+    pattern = r"\s+".join(re.sub(r"^(\\-|–|—)$", "[-–—]", part) for part in parts)
+    return re.compile(rf"(?<!\w){pattern}(?!\w)", re.I)
+
+
+MAX_GAP = 120  # characters between a name and its title
+
+
 def prove_person(sources: list[Source], fact: PersonFact, others: list[str]) -> Proof | None:
-    """The quote must be real and must tie this title, not a neighbour's, to this name."""
-    quote, name, title = comparable(fact.quote), comparable(fact.name), comparable(fact.title)
-    if not (title and len(normalize_person(fact.name).split()) >= 2 and len(quote) <= 600):
+    """Find the name and title side by side on a page, and quote them from there.
+
+    The quote is taken from the page, not from the AI. Nobody else's name may stand between the
+    two, or the title could be a neighbour's.
+    """
+    name, title = " ".join(fact.name.split()), " ".join(fact.title.split())
+    if len(normalize_person(name).split()) < 2 or not title or len(title) > 150:
         return None
-    at_name, at_title = quote.find(name), quote.find(title)
-    if at_name < 0 or at_title < 0 or len(fact.title) > 150:
-        return None
-    first, last = sorted((at_name, at_title))
-    between = quote[first:last]
-    if len(between) > 200 or any(comparable(o) in between for o in others if o != fact.name):
-        return None
+    strangers = [comparable(other) for other in others if not same_person(other, name)]
     named = sources[fact.page - 1 : fact.page] if fact.page > 0 else []
     for source in [*named, *sources]:
-        if has_quote(source.content, fact.quote):
-            return Proof(source, fact.quote.strip())
+        text = source.content
+        titles = [match.span() for match in _words(title).finditer(text)]
+        best: tuple[int, int, int] | None = None
+        for match in _words(name).finditer(text):
+            for start, end in titles:
+                gap = start - match.end() if start >= match.end() else match.start() - end
+                if 0 <= gap <= MAX_GAP and (best is None or gap < best[0]):
+                    best = (gap, min(match.start(), start), max(match.end(), end))
+        if best:
+            quote = text[best[1] : best[2]]
+            if not any(stranger in comparable(quote) for stranger in strangers):
+                return Proof(source, quote)
     return None
 
 

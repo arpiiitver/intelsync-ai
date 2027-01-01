@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 from sqlalchemy import select
 
-from app import gold, jobs
+from app import demo, gold, jobs
 from app.config import get_settings
 from app.models import (
     Alert,
@@ -16,6 +16,8 @@ from app.models import (
     ContactStatus,
     Job,
     JobStatus,
+    Review,
+    ReviewKind,
     Role,
     Sector,
 )
@@ -253,3 +255,14 @@ def test_scoring_against_the_test_set(db, company, research, tmp_path):
     assert gold.score(db, path) == {
         "sector": (1, 1), "contact found": (1, 1), "contact title": (1, 1),
     }  # fmt: skip
+
+
+def test_demo_companies_come_and_go(db, company):
+    assert demo.load(db) == len(demo.COMPANIES) == demo.load(db)
+    kinds = {r.kind for r in db.scalars(select(Review))}
+    assert {ReviewKind.SECTOR, ReviewKind.DEPARTURE} <= kinds
+    for c in db.scalars(select(Company).where(Company.id != company.id)):
+        assert c.description and c.city and c.country == "IN", c.name
+        assert c.website_domain.endswith(".example")
+    assert demo.remove(db) == len(demo.COMPANIES)
+    assert db.scalars(select(Company)).one().id == company.id

@@ -21,7 +21,6 @@ from app.research.text import Page, parse_html
 
 USER_AGENT = "Mozilla/5.0 (compatible; IntelSyncBot/2.0)"
 MAX_BYTES = 3_000_000
-DELAY_SECONDS = 0.5
 THIN_TEXT = 400  # fewer characters than this usually means the page needs JavaScript
 
 
@@ -77,8 +76,9 @@ class Response:
 class Crawler:
     """Reads pages from one website. Use as a context manager."""
 
-    def __init__(self, client: httpx.Client | None = None) -> None:
+    def __init__(self, client: httpx.Client | None = None, delay: float = 0.5) -> None:
         self._client = client or public_client()
+        self._delay = delay  # seconds between requests
         self._robots: dict[str, RobotFileParser] = {}
         self._last_request = 0.0
         self._browser: _Browser | None = None
@@ -92,7 +92,7 @@ class Crawler:
             self._browser.close()
 
     def _get(self, url: str) -> Response:
-        time.sleep(max(0.0, self._last_request + DELAY_SECONDS - time.monotonic()))
+        time.sleep(max(0.0, self._last_request + self._delay - time.monotonic()))
         try:
             with self._client.stream("GET", url) as r:
                 kind = r.headers.get("content-type", "text/html").split(";")[0].strip()

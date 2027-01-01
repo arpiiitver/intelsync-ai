@@ -38,7 +38,7 @@ export default function Login() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <button type="submit" disabled={login.isPending} className="btn-primary w-full">
+        <button type="submit" disabled={login.isPending} className="btn btn-primary w-full">
           {login.isPending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>

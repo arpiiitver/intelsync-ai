@@ -53,11 +53,14 @@ class StageFailed(Exception):
 
 
 class Research:
-    def __init__(self, db: Session, job: Job, company: Company, crawler: Crawler) -> None:
+    def __init__(
+        self, db: Session, job: Job, company: Company, crawler: Crawler, ask: Callable = llm.ask
+    ) -> None:
         self.db = db
         self.job = job
         self.company = company
         self.crawler = crawler
+        self.ask = ask
         self.sources: list[Source] = []
         self.problem: str | None = None  # set by a stage that failed part way, but saved some work
         self.url = company.website_url or ""  # the address being read
@@ -199,7 +202,7 @@ class Research:
             sources += self._search_people()
         sources = people.people_sources(sources)
         prompt = people.people_prompt(self.company, sources)
-        answer, model = llm.ask(people.People, people.PEOPLE_SYSTEM, prompt)
+        answer, model = self.ask(people.People, people.PEOPLE_SYSTEM, prompt)
         published, proposed = people.save_people(
             self.db, self.company, sources, answer.people, model
         )
@@ -245,12 +248,12 @@ class Research:
             self.db.scalars(select(Sector).where(Sector.is_active).order_by(Sector.position))
         )
         prompt = extract.profile_prompt(self.company, self.url, sectors, self.sources)
-        profile, model = llm.ask(Profile, extract.PROFILE_SYSTEM, prompt)
+        profile, model = self.ask(Profile, extract.PROFILE_SYSTEM, prompt)
         unsure = profile.primary_sector.confidence < MIN_SECTOR_CONFIDENCE
         if unsure and llm.providers(hard=True)[:1] != llm.providers()[:1]:
             # Ask the stronger model, but keep the first answer if that fails.
             with contextlib.suppress(llm.LlmError):
-                profile, model = llm.ask(Profile, extract.PROFILE_SYSTEM, prompt, hard=True)
+                profile, model = self.ask(Profile, extract.PROFILE_SYSTEM, prompt, hard=True)
         if not profile.website_belongs_to_company:
             domain = parse_website(self.url)[1]
             message = f"{domain} does not look like this company's website."

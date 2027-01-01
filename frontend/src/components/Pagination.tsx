@@ -8,9 +8,9 @@ interface Props {
 
 export default function Pagination({ page, pages, onChange }: Props) {
   if (pages <= 1) return null;
-  const button = 'p-2 rounded-lg disabled:opacity-30 hover:bg-[var(--surface-hover)]';
+  const button = 'btn btn-quiet btn-small px-2';
   return (
-    <nav aria-label="Pages" className="flex items-center justify-center gap-3 text-sm">
+    <nav aria-label="Pages" className="no-print flex items-center justify-center gap-3 text-sm tabular-nums">
       <button
         type="button"
         aria-label="Previous page"

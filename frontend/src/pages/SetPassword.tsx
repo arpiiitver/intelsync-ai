@@ -98,7 +98,7 @@ export default function SetPassword({ mode }: { mode: 'invite' | 'reset' }) {
           value={repeat}
           onChange={(e) => setRepeat(e.target.value)}
         />
-        <button type="submit" disabled={save.isPending} className="btn-primary w-full">
+        <button type="submit" disabled={save.isPending} className="btn btn-primary w-full">
           {save.isPending ? 'Saving…' : isInvite ? 'Create account' : 'Save password'}
         </button>
       </form>

@@ -67,4 +67,4 @@ def crawler(pages=PAGES) -> Crawler:
         return httpx.Response(200 if body else 404, html=body or "")
 
     transport = httpx.MockTransport(handle)
-    return Crawler(httpx.Client(transport=transport, follow_redirects=True))
+    return Crawler(httpx.Client(transport=transport, follow_redirects=True), delay=0)

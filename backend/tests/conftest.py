@@ -22,7 +22,7 @@ from app.db import get_db, get_engine  # noqa: E402
 from app.main import CLIENT_HEADER, app  # noqa: E402
 from app.models import Company, Job, Role, Sector, User  # noqa: E402  # noqa: E402
 from app.normalize import normalize_name  # noqa: E402
-from app.research import llm, pipeline  # noqa: E402
+from app.research import pipeline  # noqa: E402
 from app.research.people import People  # noqa: E402
 from app.security import hash_password  # noqa: E402
 from tests.sample import PAGES, crawler, profile  # noqa: E402
@@ -110,11 +110,6 @@ def sign_in(new_client, make_user):
 # --- Research ------------------------------------------------------------------
 
 
-@pytest.fixture(autouse=True)
-def fast_crawl(monkeypatch):
-    monkeypatch.setattr("app.research.web.DELAY_SECONDS", 0)
-
-
 @pytest.fixture
 def healthcare(db):
     """The slug the tests use, whatever the official sector list calls it."""
@@ -140,7 +135,7 @@ def company(db):
 
 
 @pytest.fixture
-def research(db, company, healthcare, monkeypatch):
+def research(db, company, healthcare):
     """Run research with a scripted AI answer and return the finished job."""
 
     def go(answer=None, pages=PAGES, who=company, people=()) -> Job:
@@ -151,11 +146,10 @@ def research(db, company, healthcare, monkeypatch):
                 return People(people=list(people)), "test-model"
             return answer or profile(), "test-model"
 
-        monkeypatch.setattr(llm, "ask", ask)
         jobs.enqueue(db, who.id)
         job = jobs.claim(db)
         with crawler(pages) as c:
-            pipeline.Research(db, job, who, c).run()
+            pipeline.Research(db, job, who, c, ask=ask).run()
         return job
 
     return go

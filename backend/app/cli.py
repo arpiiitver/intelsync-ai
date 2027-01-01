@@ -5,6 +5,8 @@ reset-password EMAIL print a password reset link
 check-gold           validate the hand-checked test set and report its progress
 load-gold            queue research for the checked companies in the test set
 score-gold           compare finished research with the checked answers
+load-demo            add made-up companies, to try the app without API keys
+remove-demo          delete them again
 """
 
 import argparse
@@ -13,7 +15,7 @@ import sys
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
-from app import gold
+from app import demo, gold
 from app.accounts import find_user, issue_link
 from app.db import get_engine
 from app.models import Role, TokenPurpose
@@ -31,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("invite-admin", "reset-password"):
         commands.add_parser(name).add_argument("email", type=_email)
-    for name in ("check-gold", "load-gold", "score-gold"):
+    for name in ("check-gold", "load-gold", "score-gold", "load-demo", "remove-demo"):
         commands.add_parser(name)
     args = parser.parse_args(argv)
 
@@ -41,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
     with Session(get_engine()) as db:
         if args.command == "load-gold":
             print(f"Queued {gold.load(db)} checked companies. Keep the worker running.")
+            return 0
+        if args.command == "load-demo":
+            print(f"{demo.load(db)} made-up companies are in the register.")
+            return 0
+        if args.command == "remove-demo":
+            print(f"Removed {demo.remove(db)} made-up companies.")
             return 0
         if args.command == "score-gold":
             return gold.report_score(db)
