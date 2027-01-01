@@ -23,7 +23,9 @@ from app.models import (
     JobStatus,
     ReviewKind,
     Role,
+    Severity,
     SourceKind,
+    SubjectType,
     SuppressionKind,
 )
 from app.normalize import normalize_name, normalize_person, parse_website
@@ -41,6 +43,7 @@ def _text(max_length: int, min_length: int = 1):
 
 
 Name = _text(200)
+Country = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[A-Za-z]{2}$")]
 
 
 class Out(BaseModel):
@@ -149,9 +152,7 @@ class SectorUpdate(Input):
 class CompanyIn(Input):
     name: _text(300)
     website: _text(2000) | None = None
-    country: Annotated[str, StringConstraints(to_upper=True, pattern=r"^[A-Za-z]{2}$")] | None = (
-        None
-    )
+    country: Country | None = None
     sector_id: int | None = None
 
     @field_validator("name")
@@ -167,6 +168,62 @@ class CompanyIn(Input):
         if value is not None:
             parse_website(value)
         return value
+
+
+def _url(pattern: str):
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=300, pattern=pattern)]
+
+
+CompanyLinkedIn = _url(r"^https://([a-z]{2,3}\.)?linkedin\.com/(company|school)/[^\s/?#]+/?$")
+PersonLinkedIn = _url(r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[^\s/?#]+/?$")
+
+
+class CompanyUpdate(Input):
+    name: _text(300) | None = None
+    website: _text(2000) | None = None
+    legal_name: _text(300) | None = None
+    country: Country | None = None
+    city: _text(200) | None = None
+    address: _text(1000) | None = None
+    description: _text(2000) | None = None
+    founded_year: Annotated[int, Field(ge=1600, le=2100)] | None = None
+    employee_range: _text(32) | None = None
+    registration_number: _text(64) | None = None
+    linkedin_url: CompanyLinkedIn | None = None
+    status: CompanyStatus | None = None
+
+    @field_validator("name", "status")
+    @classmethod
+    def not_null(cls, value):
+        if value is None or (isinstance(value, str) and not normalize_name(value)):
+            raise ValueError("Cannot be empty")
+        return value
+
+    @field_validator("website")
+    @classmethod
+    def website_is_valid(cls, value: str | None) -> str | None:
+        if value is not None:
+            parse_website(value)
+        return value
+
+
+class SectorChoiceIn(Input):
+    sector_id: int
+
+
+class ImportIn(Input):
+    text: Annotated[str, Field(min_length=1, max_length=300_000)]
+    sector_id: int | None = None
+
+
+class ImportOut(BaseModel):
+    added: int
+    duplicates: int
+    problems: list[str]
+
+
+class ResearchIn(Input):
+    company_ids: Annotated[list[UUID], Field(min_length=1, max_length=200)]
 
 
 class CompanySectorOut(Out):
@@ -263,8 +320,20 @@ class CompanyDetail(CompanyOut):
     job: JobOut | None = None  # the most recent research run
 
 
+class BestContactOut(Out):
+    name: str
+    title: str
+    email: str | None
+    email_status: ContactStatus | None
+
+
+class CompanyListItem(CompanyOut):
+    contact: BestContactOut | None = None
+    job_status: JobStatus | None = None  # set while research is waiting or running
+
+
 class CompanyPage(BaseModel):
-    items: list[CompanyOut]
+    items: list[CompanyListItem]
     total: int
     page: int
     pages: int
@@ -274,17 +343,7 @@ class PersonIn(Input):
     name: Name
     title: Name
     email: Email | None = None
-    linkedin_url: (
-        Annotated[
-            str,
-            StringConstraints(
-                strip_whitespace=True,
-                max_length=300,
-                pattern=r"^https://([a-z]{2,3}\.)?linkedin\.com/in/[^\s/?#]+/?$",
-            ),
-        ]
-        | None
-    ) = None
+    linkedin_url: PersonLinkedIn | None = None
 
     @field_validator("name")
     @classmethod
@@ -329,3 +388,61 @@ class SuppressionOut(Out):
     kind: SuppressionKind
     reason: str | None
     created_at: datetime
+
+
+class ChangeOut(Out):
+    id: UUID
+    subject_type: SubjectType
+    field: str
+    old_value: str | None
+    new_value: str | None
+    detected_at: datetime
+
+
+class CountOut(BaseModel):
+    id: str
+    label: str
+    count: int
+
+
+class StatsOut(BaseModel):
+    companies: int
+    with_contact: int
+    with_verified_email: int
+    pending_reviews: int
+    open_alerts: int
+    sectors: list[CountOut]
+    ai_adoption: list[CountOut]
+    freshness: list[CountOut]
+
+
+class ActivityOut(JobOut):
+    company_id: UUID
+    company_name: str
+
+
+class SystemOut(BaseModel):
+    ai: list[str]
+    web_search: bool
+    email_checks: bool
+    browser: bool
+    recheck_days: int
+    waiting: int
+    running: int
+    worker_seems_off: bool
+
+
+class AlertOut(BaseModel):
+    id: UUID
+    severity: Severity
+    message: str
+    created_at: datetime
+    resolved_at: datetime | None
+    company_id: UUID
+    company_name: str
+
+
+class AlertPage(BaseModel):
+    items: list[AlertOut]
+    total: int
+    page: int

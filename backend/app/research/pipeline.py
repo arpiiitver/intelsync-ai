@@ -255,6 +255,8 @@ class Research:
             domain = parse_website(self.url)[1]
             message = f"{domain} does not look like this company's website."
             raise StageFailed(f"{message} {profile.mismatch_reason}".strip()[:400])
+        # Someone may have edited the company while the AI was reading. Take their version.
+        self.db.refresh(self.company, with_for_update=True)
         self._save_website()
         kept, dropped = self._save_profile(profile, model)
         self._save_sectors(profile, sectors, model)

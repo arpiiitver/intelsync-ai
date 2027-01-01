@@ -3,11 +3,12 @@
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Job, JobStatus
+from app.config import get_settings
+from app.models import Company, Job, JobStatus
 
 STALLED_AFTER = timedelta(minutes=15)
 MAX_ATTEMPTS = 2
@@ -73,3 +74,30 @@ def beat(db: Session, job_ids: list[UUID]) -> None:
         .values(heartbeat_at=datetime.now(UTC))
     )
     db.commit()
+
+
+def enqueue_due(db: Session) -> int:
+    """Queue companies whose research has gone stale, oldest first, within the daily limit."""
+    s = get_settings()
+    now = datetime.now(UTC)
+    used = db.scalar(
+        select(func.count()).where(
+            Job.requested_by.is_(None), Job.created_at > now - timedelta(days=1)
+        )
+    )
+    room = s.daily_rechecks - (used or 0)
+    if room <= 0:
+        return 0
+    due = db.scalars(
+        select(Company.id)
+        .where(
+            Company.last_enriched_at < now - timedelta(days=s.recheck_days),
+            # Whatever the outcome, do not try the same company again for a week.
+            ~exists().where(Job.company_id == Company.id, Job.created_at > now - timedelta(days=7)),
+        )
+        .order_by(Company.last_enriched_at)
+        .limit(room)
+    ).all()
+    queued = sum(enqueue(db, company_id) is not None for company_id in due)
+    db.commit()
+    return queued

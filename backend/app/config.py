@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     ollama_url: str = ""  # e.g. http://localhost:11434, to run a local model
     ollama_model: str = "qwen3:4b"
+    ollama_timeout: int = 600  # seconds; a model without a graphics card is slow
     serper_api_key: str = ""
     hunter_api_key: str = ""
     hunter_lookups_per_company: int = 2  # each one costs a credit
@@ -38,6 +39,7 @@ class Settings(BaseSettings):
     browser_channel: str = ""  # "msedge" or "chrome" to use an installed browser
     worker_threads: int = 2
     recheck_days: int = 60  # how old a company's research may get
+    daily_rechecks: int = 50  # automatic re-checks a day, to stay inside free API limits
 
 
 @lru_cache

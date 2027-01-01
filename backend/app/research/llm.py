@@ -54,7 +54,9 @@ def providers(hard: bool = False) -> list[Provider]:
     if s.ollama_url:
         base = f"{s.ollama_url.rstrip('/')}/v1"
         extra = (("reasoning_effort", "none"),)
-        found.append(Provider("ollama", base, s.ollama_model, "local", 16_000, 300, extra))
+        found.append(
+            Provider("ollama", base, s.ollama_model, "local", 16_000, s.ollama_timeout, extra)
+        )
     return found
 
 

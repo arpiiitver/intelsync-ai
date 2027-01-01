@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_engine
-from app.jobs import beat, claim, recover_stalled
+from app.jobs import beat, claim, enqueue_due, recover_stalled
 from app.models import Company
 from app.research.pipeline import Research
 from app.research.web import Crawler
@@ -55,6 +55,8 @@ def upkeep() -> None:
     with Session(get_engine()) as db:
         beat(db, list(_active))
         recover_stalled(db)
+        if queued := enqueue_due(db):
+            log.info("Queued %d companies for a re-check", queued)
 
 
 def main() -> None:
