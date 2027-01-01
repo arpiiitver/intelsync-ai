@@ -46,13 +46,13 @@ function Row({
   const sector = company.sectors.find((s) => s.is_primary)?.sector.name;
   const { contact } = company;
   return (
-    <tr className="row-hover border-t border-line align-top">
+    <tr className="row-hover border-t border-line align-top max-md:grid max-md:grid-cols-[auto_auto_1fr] max-md:first:border-0">
       {selected !== null && (
-        <td className="pl-4 py-3.5 w-8">
+        <td className="pl-4 py-3.5 w-8 max-md:row-span-3">
           <input type="checkbox" checked={selected} onChange={onSelect} aria-label={`Select ${company.name}`} className="size-4 mt-1 accent-[var(--link)]" />
         </td>
       )}
-      <td className="px-4 py-3.5 min-w-52 max-w-72">
+      <td className="px-4 py-3.5 md:min-w-52 md:max-w-72 max-md:col-span-2 max-md:pb-0">
         <Link to={`/dashboard/companies/${company.id}`} className="font-semibold hover:underline underline-offset-4 break-words">
           {company.name}
         </Link>
@@ -60,8 +60,8 @@ function Row({
           {[company.website_domain, company.city ?? (company.country && countryName(company.country))].filter(Boolean).join(', ') || 'No website yet'}
         </span>
       </td>
-      <td className="px-4 py-3.5 min-w-40 max-w-56 text-sm">{sector ?? <span className="text-muted">Not set</span>}</td>
-      <td className="px-4 py-3.5 min-w-56 max-w-72 text-sm">
+      <td className="px-4 py-3.5 min-w-40 max-w-56 text-sm max-md:hidden">{sector ?? <span className="text-muted">Not set</span>}</td>
+      <td className="px-4 py-3.5 md:min-w-56 md:max-w-72 text-sm max-md:col-span-2 max-md:py-2">
         {contact ? (
           <>
             <span className="font-medium block">{contact.name}</span>
@@ -71,23 +71,23 @@ function Row({
           <span className="text-muted">No contact yet</span>
         )}
       </td>
-      <td className="px-4 py-3.5 text-sm">
+      <td className="px-4 py-3.5 text-sm max-md:pt-0 max-md:pr-0">
         {contact?.email_status ? (
           <Badge tone={EMAIL_STATUS[contact.email_status].tone} title={EMAIL_STATUS[contact.email_status].help}>
             {EMAIL_STATUS[contact.email_status].label}
           </Badge>
         ) : (
-          <span className="text-muted">None</span>
+          <span className="text-muted"><span className="md:hidden">No email</span><span className="max-md:hidden">None</span></span>
         )}
       </td>
-      <td className="px-4 py-3.5 text-sm whitespace-nowrap">
+      <td className="px-4 py-3.5 text-sm whitespace-nowrap max-md:pt-0">
         {company.job_status ? (
           <span className="inline-flex items-center gap-2"><span className="live-dot" />{company.job_status === 'running' ? 'Researching' : 'Waiting'}</span>
         ) : (
           <>
             <Badge tone={FRESHNESS[company.freshness].tone}>{FRESHNESS[company.freshness].label}</Badge>
             {company.last_enriched_at && (
-              <span className="block text-muted text-[0.8125rem] mt-0.5">{ago(company.last_enriched_at)}</span>
+              <span className="block text-muted text-[0.8125rem] mt-0.5 max-md:hidden">{ago(company.last_enriched_at)}</span>
             )}
           </>
         )}
@@ -158,7 +158,7 @@ export default function Companies() {
   const select = (key: string, label: string, options: [string, string][]) => (
     <select
       aria-label={label}
-      className={`input !w-auto max-w-56 text-sm ${params.get(key) ? '!border-link font-semibold' : ''}`}
+      className={`input sm:!w-auto sm:max-w-52 text-sm ${params.get(key) ? '!border-link font-semibold' : ''}`}
       value={params.get(key) ?? ''}
       onChange={(e) => set(key, e.target.value)}
     >
@@ -192,19 +192,16 @@ export default function Companies() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {select('sector_id', 'Any sector', (sectors.data ?? []).map((s) => [String(s.id), s.name]))}
           {select('reach', 'Any contact', [['person', 'Has a named contact'], ['verified', 'Has a verified email'], ['none', 'No contact yet']])}
           {select('freshness', 'Any age', Object.entries(FRESHNESS).map(([id, f]) => [id, f.label]))}
           {select('ai_adoption', 'Any AI use', Object.entries(AI_USE))}
           {select('status', 'Any status', Object.entries(STATUS).map(([id, s]) => [id, s.label]))}
-          {select('needs_review', 'Reviewed or not', [['true', 'Has findings to review']])}
+          {select('needs_review', 'Any review', [['true', 'Needs a decision']])}
           {active.length > 0 && (
             <button type="button" className="btn btn-plain" onClick={clear}><X size={16} aria-hidden /> Clear</button>
           )}
-          <span className="ml-auto">
-            {select('sort', 'Newest first', [['name', 'By name'], ['checked', 'Oldest check first']])}
-          </span>
         </div>
       </div>
       <ErrorNote error={companies.error ?? sectors.error ?? research.error} />
@@ -225,8 +222,11 @@ export default function Companies() {
       )}
       {items.length > 0 && companies.data && (
         <>
-          <div className="flex items-center min-h-8 gap-3 text-sm text-muted">
+          <div className="flex flex-wrap items-center min-h-8 gap-3 text-sm text-muted">
             <p aria-live="polite">{plural(companies.data.total, 'company', 'companies')}</p>
+            <span className="ml-auto order-last">
+              {select('sort', 'Newest first', [['name', 'By name'], ['checked', 'Oldest check first']])}
+            </span>
             {selected.size > 0 && (
               <>
                 <button
@@ -242,8 +242,8 @@ export default function Companies() {
             )}
           </div>
           <div className={`card overflow-x-auto transition-opacity ${companies.isPlaceholderData ? 'opacity-60' : ''}`}>
-            <table className="w-full text-left">
-              <thead className="text-[0.8125rem] text-muted">
+            <table className="w-full text-left max-md:block">
+              <thead className="text-[0.8125rem] text-muted max-md:sr-only">
                 <tr>
                   {editor && (
                     <th className="pl-4 py-3 w-8">
@@ -255,7 +255,7 @@ export default function Companies() {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {items.map((company) => (
                   <Row
                     key={company.id}

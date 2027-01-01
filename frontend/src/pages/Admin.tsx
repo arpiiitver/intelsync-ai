@@ -161,7 +161,7 @@ function People() {
               </span>
             </span>
             {user.id === me?.id ? (
-              <span className="text-muted">{user.role}</span>
+              <span className="text-muted capitalize">{user.role}</span>
             ) : (
               <span className="flex flex-wrap items-center gap-3">
                 <select
@@ -171,7 +171,7 @@ function People() {
                   disabled={update.isPending}
                   onChange={(e) => update.mutate({ id: user.id, role: e.target.value as Role })}
                 >
-                  {ROLES.map((r) => <option key={r.value} value={r.value}>{r.value}</option>)}
+                  {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label.split(':')[0]}</option>)}
                 </select>
                 {user.is_active && (
                   <button

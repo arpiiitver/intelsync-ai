@@ -12,7 +12,17 @@ import httpx
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.models import Company, ContactPoint, ContactStatus, Evidence, Job, JobStatus, Source
+from app.models import (
+    Alert,
+    Change,
+    Company,
+    ContactPoint,
+    ContactStatus,
+    Evidence,
+    Job,
+    JobStatus,
+    Source,
+)
 from app.normalize import normalize_name, normalize_person
 from app.research import pipeline
 from app.research.extract import AiUse, Fact, Profile, SectorChoice
@@ -251,6 +261,8 @@ def load(db: Session) -> int:
         db.execute(
             update(Evidence).where(Evidence.company_id == company.id).values(created_at=then)
         )
+        db.execute(update(Alert).where(Alert.company_id == company.id).values(created_at=then))
+        db.execute(update(Change).where(Change.company_id == company.id).values(detected_at=then))
         db.execute(
             update(Job)
             .where(Job.company_id == company.id)

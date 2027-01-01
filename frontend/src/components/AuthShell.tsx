@@ -15,14 +15,14 @@ export default function AuthShell({ title, subtitle, children }: Props) {
   return (
     <div className="min-h-dvh grid lg:grid-cols-[1.15fr_1fr]">
       <div className="hidden lg:block relative overflow-hidden bg-night text-white">
-        <div className="absolute inset-0 flex items-center">
+        <div className="absolute -left-[12%] top-[14%] w-[150%] h-[108%]">
           <Suspense fallback={null}>
-            <Globe className="w-full h-full translate-x-[12%] translate-y-[14%] scale-[1.15]" />
+            <Globe className="w-full h-full" />
           </Suspense>
         </div>
         <div className="relative p-12 pointer-events-none">
           <span className="pointer-events-auto"><Link to="/"><Brand light /></Link></span>
-          <p className="text-[2.5rem] leading-[1.08] font-[650] tracking-[-0.03em] mt-16 max-w-[13ch]">
+          <p className="text-[2.5rem] leading-[1.08] font-[650] tracking-[-0.03em] mt-10 max-w-[13ch]">
             The right contact, with proof.
           </p>
         </div>

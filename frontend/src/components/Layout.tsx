@@ -5,6 +5,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/auth';
 import { api, type System } from '../lib/api';
 import { useStats } from '../lib/queries';
+import ErrorBoundary from './ErrorBoundary';
 import ThemeToggle from './ThemeToggle';
 import { Brand, ErrorNote } from './ui';
 
@@ -18,7 +19,10 @@ export default function Layout() {
     refetchInterval: 60_000,
   });
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo({ top: 0, behavior: 'instant' }), [pathname]);
+  useEffect(() => {
+    // The braces matter: newer browsers return a promise here, which React would take for a clean-up.
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
   const editor = user?.role !== 'viewer';
 
   const items = [
@@ -65,7 +69,7 @@ export default function Layout() {
                   <Icon size={18} aria-hidden className={isActive ? 'text-saffron' : ''} />
                   {label}
                   {badge > 0 && (
-                    <span className="absolute md:static left-1/2 top-1 md:ml-auto min-w-5 px-1.5 rounded-full bg-saffron text-[#2b1a00] text-[0.6875rem] leading-5 font-bold text-center tabular-nums">
+                    <span className="absolute md:static left-1/2 top-0.5 max-md:ml-1.5 md:ml-auto min-w-4 md:min-w-5 px-1 md:px-1.5 rounded-full bg-saffron text-[#2b1a00] text-[0.6875rem] leading-4 md:leading-5 font-bold text-center tabular-nums">
                       {badge > 99 ? '99+' : badge}
                       <span className="sr-only"> waiting</span>
                     </span>
@@ -101,7 +105,9 @@ export default function Layout() {
             worker on the server.
           </p>
         )}
-        <div className="max-w-6xl mx-auto"><Outlet /></div>
+        <div className="max-w-6xl mx-auto">
+          <ErrorBoundary key={pathname}><Outlet /></ErrorBoundary>
+        </div>
       </main>
     </div>
   );

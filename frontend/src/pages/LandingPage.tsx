@@ -79,14 +79,14 @@ function Layers() {
           )}
         </div>
         <div
-          className={`${sheet} left-4 right-4 top-[41%] bg-[#fdf0da] text-[#2b1a00] border-[#f2a22f]`}
+          className={`${sheet} left-4 right-4 top-[38%] bg-[#fdf0da] text-[#2b1a00] border-[#f2a22f]`}
           style={z(95)}
         >
-          <p className="font-quote text-lg sm:text-xl leading-snug">
+          <p className="font-quote text-base sm:text-xl leading-snug whitespace-nowrap">
             Kavita Menon<br />Head of International Business
           </p>
         </div>
-        <div className={`${sheet} -right-6 sm:-right-10 bottom-4 w-[85%] bg-[#013264] text-white border-white/20`} style={z(195)}>
+        <div className={`${sheet} right-[14%] sm:right-4 -bottom-28 w-[85%] bg-[#013264] text-white border-white/20`} style={z(195)}>
           <p className="text-xs text-white/70">Best contact</p>
           <p className="text-lg font-semibold">Kavita Menon</p>
           <p className="text-sm text-white/80">Head of International Business</p>
@@ -111,8 +111,8 @@ export default function LandingPage() {
           <Link to="/login" className="btn border-white/25 text-white hover:bg-white/10">Sign in</Link>
         </div>
         <div className="relative flex-1 w-full max-w-7xl mx-auto px-5 sm:px-8 flex flex-col justify-start lg:justify-center pt-10 lg:pt-0 pb-24 pointer-events-none">
-          <h1 className="rise text-[2.75rem] sm:text-6xl lg:text-7xl tracking-[-0.04em] leading-[1.02] max-w-[11ch]">
-            Know who to call. See the proof.
+          <h1 className="rise text-[2.75rem] sm:text-6xl lg:text-7xl tracking-[-0.04em] leading-[1.02]">
+            Know who<br />to call.<br />See the proof.
           </h1>
           <p className="rise mt-6 text-lg text-white/75 max-w-[42ch]" style={{ '--i': 1 } as CSSProperties}>
             IntelSync finds the right contact at companies across India’s service sectors, and shows
@@ -185,7 +185,7 @@ export default function LandingPage() {
               {SECTORS.map((name, i) => (
                 <span key={name}>
                   {name}
-                  {i < SECTORS.length - 1 && <span className="text-saffron" aria-hidden> / </span>}
+                  {i < SECTORS.length - 1 && <><span className="text-saffron" aria-hidden>{'\u00a0'}/</span>{' '}</>}
                 </span>
               ))}
             </p>

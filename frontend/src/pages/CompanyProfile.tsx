@@ -17,6 +17,7 @@ function ContactLine({ contact }: { contact: Contact }) {
   const works = contact.status !== 'invalid';
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
       <Icon size={15} className="text-muted shrink-0" aria-hidden />
       {works ? (
         <a className="link break-all" href={contact.kind === 'email' ? `mailto:${contact.value}` : `tel:${contact.value.replace(/[^\d+]/g, '')}`}>
@@ -25,6 +26,7 @@ function ContactLine({ contact }: { contact: Contact }) {
       ) : (
         <span className="line-through text-muted break-all">{contact.value}</span>
       )}
+      </span>
       {contact.kind === 'email' && (
         <Badge tone={EMAIL_STATUS[contact.status].tone} title={EMAIL_STATUS[contact.status].help}>
           {EMAIL_STATUS[contact.status].label}
@@ -76,10 +78,10 @@ function PersonBlock({ person, best, menu }: { person: Person; best?: boolean; m
             </a>
           )}
         </p>
-        <p className={`flex items-center gap-2 ${best ? '' : 'text-sm'} text-muted`}>
-          {person.title}
+        <div className={`${best ? '' : 'text-sm'} text-muted`}>
+          {person.title}{' '}
           <ProofMark proof={person.proof} of={`${person.name}’s job title`} />
-        </p>
+        </div>
         {person.contacts.length > 0 ? (
           <ul className="mt-2.5 space-y-1.5">
             {person.contacts.map((c) => <ContactLine key={c.id} contact={c} />)}
@@ -385,7 +387,7 @@ export default function CompanyProfile() {
       <div className="grid lg:grid-cols-[1.75fr_1fr] gap-6 items-start">
         <div className="space-y-6 min-w-0">
           <section className="card overflow-hidden">
-            <div className="p-5 sm:p-6 border-l-4 border-saffron">
+            <div className="p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3 mb-3">
                 <h2 className="text-sm text-muted tracking-normal font-semibold">Best contact for SEPC</h2>
                 {editor && <button type="button" className="btn btn-plain btn-small no-print" onClick={() => setOpen('person')}>Add a contact</button>}
@@ -408,7 +410,7 @@ export default function CompanyProfile() {
               <div>
                 <h2 className="text-lg mb-2">About</h2>
                 {c.description && (
-                  <p className="max-w-[68ch] leading-relaxed">{c.description}{' '}<ProofMark proof={c.proofs.description} of="description" /></p>
+                  <div className="max-w-[68ch] leading-relaxed">{c.description}{' '}<ProofMark proof={c.proofs.description} of="description" /></div>
                 )}
               </div>
               <Notes company={c} field="offering" title="What they offer" />

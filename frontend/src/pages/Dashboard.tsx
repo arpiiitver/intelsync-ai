@@ -69,8 +69,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl bg-night text-white p-6 sm:p-9">
-        <div className="absolute inset-y-0 -right-16 w-[26rem] max-md:hidden">
-          <Suspense fallback={null}><Globe className="w-full h-[170%] -mt-[10%]" /></Suspense>
+        <div className="absolute -top-[10%] -right-32 w-[40rem] h-[175%] max-lg:hidden">
+          <Suspense fallback={null}><Globe className="w-full h-full" /></Suspense>
         </div>
         <div className="relative pointer-events-none">
           <h1 className="text-[1.75rem] sm:text-4xl tracking-[-0.03em]">
@@ -122,7 +122,7 @@ export default function Dashboard() {
         <section className="card p-5 sm:p-6">
           <h2 className="text-lg mb-4">Companies by main sector</h2>
           {s.sectors.length ? (
-            <BarList items={s.sectors} href={(item) => `/dashboard/companies?sector_id=${item.id}`} />
+            <BarList items={s.sectors.map((x) => ({ ...x, label: x.label.replace(/ Services$/, '') }))} href={(item) => `/dashboard/companies?sector_id=${item.id}`} />
           ) : (
             <p className="text-sm text-muted">Sectors appear here once companies have been researched.</p>
           )}

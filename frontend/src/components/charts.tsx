@@ -12,7 +12,7 @@ export function BarList({ items, href }: { items: Count[]; href: (item: Count) =
         <li key={item.id}>
           <Link
             to={href(item)}
-            className="row-hover grid grid-cols-[minmax(0,13rem)_1fr_2.5rem] max-sm:grid-cols-[minmax(0,1fr)_2.5rem] gap-x-4 items-center rounded-lg px-2 py-1.5"
+            className="row-hover grid grid-cols-[minmax(0,17rem)_1fr_2.5rem] max-sm:grid-cols-[minmax(0,1fr)_2.5rem] gap-x-4 items-center rounded-lg px-2 py-1.5"
           >
             <span className="text-sm truncate" title={item.label}>{item.label}</span>
             <span className="max-sm:order-3 max-sm:col-span-2 max-sm:mt-1 h-3">

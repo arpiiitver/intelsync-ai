@@ -35,7 +35,7 @@ function Question({ review }: { review: Review }) {
     <div>
       <p className="text-[0.8125rem] font-semibold text-muted">{fieldName(review.kind === 'sector' ? 'primary_sector' : review.field)}</p>
       <p className="flex flex-wrap items-center gap-x-2.5">
-        <span className="text-muted line-through decoration-1">{review.current ?? 'Not set'}</span>
+        <span className={`text-muted ${review.current ? 'line-through decoration-1' : ''}`}>{review.current ?? 'Not set'}</span>
         <ArrowRight size={15} className="text-muted" aria-label="would become" />
         <span className="text-lg font-semibold">{proposed}</span>
       </p>

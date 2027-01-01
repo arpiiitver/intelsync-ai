@@ -1,8 +1,8 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, ErrorNote, Field, PageTitle, SelectField, TextField } from '../components/ui';
-import { api, type Candidate, type Company, type ImportResult } from '../lib/api';
+import { api, type Candidate, type Company, type ImportResult, type System } from '../lib/api';
 import { plural } from '../lib/format';
 import { useChange, useSectors } from '../lib/queries';
 
@@ -42,6 +42,8 @@ function FindOnline() {
   const [what, setWhat] = useState('');
   const [place, setPlace] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const system = useQuery({ queryKey: ['system'], queryFn: () => api<System>('/system') });
+  const ready = system.data?.web_search !== false;
   const find = useMutation({
     mutationFn: () =>
       api<Candidate[]>('/discover', 'POST', {
@@ -82,8 +84,14 @@ function FindOnline() {
             />
           </div>
         </div>
+        {!ready && (
+          <p className="rounded-lg bg-warn-soft text-warn px-4 py-3 text-sm font-medium">
+            Web search is not set up yet. An administrator has to add a Serper key on the server.
+            You can still paste a list or add one company.
+          </p>
+        )}
         <ErrorNote error={find.error} />
-        <button type="submit" className="btn btn-primary" disabled={find.isPending || (!sector && !what.trim())}>
+        <button type="submit" className="btn btn-primary" disabled={!ready || find.isPending || (!sector && !what.trim())}>
           {find.isPending ? 'Searching…' : 'Search the web'}
         </button>
       </form>

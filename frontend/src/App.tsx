@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import { ErrorNote, LoadingSpinner } from './components/ui';
 import { useAuth } from './context/auth';
@@ -60,6 +61,7 @@ function Gate({ allow, children }: { allow: 'guest' | 'user' | 'editor' | 'admin
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
@@ -84,5 +86,6 @@ export default function App() {
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
