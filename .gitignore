@@ -9,6 +9,7 @@ __pycache__/
 # ─── Environment / Secrets (NEVER commit these) ──────────────────────────────
 .env
 .env.local
+.env.production
 .env.*.local
 *.env
 

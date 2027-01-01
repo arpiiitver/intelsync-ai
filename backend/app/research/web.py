@@ -21,6 +21,7 @@ from app.research.text import Page, parse_html
 
 USER_AGENT = "Mozilla/5.0 (compatible; IntelSyncBot/2.0)"
 MAX_BYTES = 3_000_000
+MAX_SECONDS = 45  # for one page, so a site that trickles bytes cannot hold up the queue
 THIN_TEXT = 400  # fewer characters than this usually means the page needs JavaScript
 
 
@@ -66,6 +67,18 @@ def public_client() -> httpx.Client:
     )
 
 
+def read_limited(r: httpx.Response) -> bytes:
+    started = time.monotonic()
+    body = bytearray()
+    for chunk in r.iter_bytes():
+        body += chunk
+        if len(body) > MAX_BYTES:
+            break
+        if time.monotonic() - started > MAX_SECONDS:
+            raise FetchError(f"{r.url.host} took too long to answer")
+    return bytes(body)
+
+
 @dataclass
 class Response:
     url: str
@@ -98,16 +111,12 @@ class Crawler:
                 kind = r.headers.get("content-type", "text/html").split(";")[0].strip()
                 if kind not in {"text/html", "application/xhtml+xml", "text/plain"}:
                     raise FetchError(f"{url} is not a web page")
-                body = bytearray()
-                for chunk in r.iter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        break
+                body = read_limited(r)
                 encoding = r.charset_encoding or "utf-8"
                 try:
-                    content = bytes(body).decode(encoding, "replace")
+                    content = body.decode(encoding, "replace")
                 except LookupError:
-                    content = bytes(body).decode("utf-8", "replace")
+                    content = body.decode("utf-8", "replace")
                 return Response(str(r.url), r.status_code, content)
         except (httpx.HTTPError, httpx.InvalidURL) as exc:
             raise FetchError(f"Could not open {urlsplit(url).hostname}: {exc}"[:300]) from exc
@@ -155,12 +164,23 @@ class Crawler:
 
 
 class _Browser:
+    """Headless Chromium that never touches the network itself.
+
+    Every request is made by our own client, which checks each address and each redirect. The
+    dead proxy makes sure that anything not handed to us fails instead of slipping past.
+    """
+
     def __init__(self) -> None:
         from playwright.sync_api import sync_playwright
 
         self._playwright = sync_playwright().start()
         channel = get_settings().browser_channel or None
-        self._browser = self._playwright.chromium.launch(channel=channel)
+        self._browser = self._playwright.chromium.launch(
+            channel=channel,
+            proxy={"server": "http://127.0.0.1:9", "bypass": "<-loopback>"},
+            args=["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+        )
+        self._client = public_client()
 
     def render(self, url: str) -> tuple[str, str]:
         from playwright.sync_api import Error
@@ -169,7 +189,7 @@ class _Browser:
             user_agent=USER_AGENT, service_workers="block", accept_downloads=False
         )
         try:
-            context.route("**/*", self._guard)
+            context.route("**/*", lambda route: relay(route, self._client))
             context.route_web_socket("**/*", lambda ws: ws.close())
             page = context.new_page()
             page.goto(url, wait_until="domcontentloaded", timeout=20_000)
@@ -180,23 +200,33 @@ class _Browser:
             raise FetchError("The page did not finish loading") from exc
         finally:
             context.close()
-
-    @staticmethod
-    def _guard(route) -> None:
-        parts = urlsplit(route.request.url)
-        if route.request.resource_type in {"image", "media", "font"}:
-            return route.abort()
-        try:
-            if parts.scheme not in {"http", "https"}:
-                raise httpcore.ConnectError("not a web address")
-            public_addresses(parts.hostname or "", parts.port or 443)
-        except httpcore.ConnectError:
-            return route.abort()
-        return route.continue_()
+            self._client.cookies.clear()
 
     def close(self) -> None:
+        self._client.close()
         self._browser.close()
         self._playwright.stop()
+
+
+_DROPPED = {"content-encoding", "content-length", "transfer-encoding", "set-cookie"}
+
+
+def relay(route, client: httpx.Client) -> None:
+    """Answer one of the browser's requests ourselves, or refuse it."""
+    request = route.request
+    wanted = request.resource_type not in {"image", "media", "font"}
+    if not wanted or request.method not in {"GET", "POST"}:
+        return route.abort()
+    sent = {k: v for k, v in request.headers.items() if k in {"accept", "content-type", "referer"}}
+    try:
+        with client.stream(
+            request.method, request.url, headers=sent, content=request.post_data_buffer
+        ) as r:
+            body = read_limited(r)
+            headers = {k: v for k, v in r.headers.items() if k.lower() not in _DROPPED}
+    except (httpx.HTTPError, httpx.InvalidURL, FetchError):
+        return route.abort()
+    return route.fulfill(status=r.status_code, headers=headers, body=body)
 
 
 _WANTED = (

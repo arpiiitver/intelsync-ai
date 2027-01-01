@@ -24,10 +24,10 @@ from app.models import (
     Source,
     SourceKind,
 )
-from app.research import extract, llm, pipeline, search, store
+from app.research import extract, llm, pipeline, search, store, web
 from app.research.extract import Fact, Profile
 from app.research.text import Page, excerpt, has_quote, parse_html
-from app.research.web import FetchError, choose_links, public_client
+from app.research.web import FetchError, choose_links, public_client, relay
 from tests.sample import ABOUT, HOME, NONE, PAGES, crawler, profile
 
 # --- Text and quotes --------------------------------------------------------
@@ -307,3 +307,55 @@ def test_new_companies_are_queued_with_their_entries_recorded(db, sign_in):
     body = c.get(f"/api/companies/{made.json()['id']}").json()
     assert body["job"]["status"] == "queued"
     assert body["proofs"]["country"]["by_person"] is True
+
+
+class _Route:
+    """Stands in for a request made by the headless browser."""
+
+    def __init__(self, url, kind="document", method="GET"):
+        self.request = self
+        self.url, self.resource_type, self.method = url, kind, method
+        self.headers, self.post_data_buffer = {"accept": "text/html", "cookie": "a=b"}, None
+        self.answer = None
+
+    def abort(self):
+        self.answer = "refused"
+
+    def fulfill(self, **answer):
+        self.answer = answer
+
+
+def test_browser_requests_go_through_the_safe_client():
+    def reply(request):
+        assert "cookie" not in request.headers
+        return httpx.Response(200, html="<p>Hello</p>", headers={"set-cookie": "x=y"})
+
+    with httpx.Client(transport=httpx.MockTransport(reply)) as client:
+        page, image = _Route("https://a.example/"), _Route("https://a.example/x.png", "image")
+        relay(page, client)
+        relay(image, client)
+    assert page.answer["body"] == b"<p>Hello</p>"
+    assert "set-cookie" not in page.answer["headers"]
+    assert image.answer == "refused"
+
+
+def test_the_browser_cannot_reach_private_addresses():
+    with public_client() as client:
+        for url in (
+            "http://127.0.0.1:5432/",
+            "http://169.254.169.254/latest/",
+            "file:///etc/hosts",
+        ):
+            route = _Route(url)
+            relay(route, client)
+            assert route.answer == "refused"
+
+
+def test_a_site_that_trickles_bytes_is_given_up_on(monkeypatch):
+    monkeypatch.setattr(web, "MAX_SECONDS", -1)
+    slow = httpx.MockTransport(lambda _: httpx.Response(200, html="<p>Hello</p>"))
+    with (
+        web.Crawler(httpx.Client(transport=slow), delay=0) as c,
+        pytest.raises(FetchError, match="too long"),
+    ):
+        c.page("https://slow.example/")

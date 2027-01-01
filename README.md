@@ -4,18 +4,23 @@ Lead discovery and verification for the Services Export Promotion Council (SEPC)
 staff find companies in SEPC's service sectors, identify the right person to contact, and see the
 proof behind every fact.
 
+- **Finds the person to call.** Ranks a company's leaders by how useful they are to SEPC.
+- **Shows its proof.** Every fact carries the words it came from and a link to the page. Anything
+  the AI says that is not on the page is thrown away.
+- **Says how far to trust an email.** Verified, published, uncertain or a guess, also in exports.
+- **Stays current.** Re-checks companies on a schedule and raises an alert when something changes.
+- **Asks when unsure.** Doubtful findings wait for a person, and research never overwrites what a
+  person entered.
+
+Guides: [using IntelSync](docs/user-guide.md), [running it on a server](docs/deployment.md).
+
 ## Status
 
-The project is being rebuilt in phases. **Phases 1 to 3 are in place.**
+All planned features are built. Two things are still open:
 
-| Phase | What it adds | State |
-|---|---|---|
-| 1. Foundation | Database, sign-in, roles, sectors, company register, tests, CI | Done, except checking the test set |
-| 2. Pipeline | Find the website, crawl it, extract facts with quotes, classify | Done |
-| 3. Contacts | People, ranking, email verification, review queue | Done |
-| 4. Dashboard | Full search, company profiles with sources, CSV, Excel and PDF export | Next |
-| 5. Freshness | Scheduled re-checks, change history, alerts | |
-| 6. Launch | Bulk discovery, security review, deployment, user guide | |
+- **Accuracy has not been measured.** The goal is at least 90% correct sectors and contacts. The
+  test companies in `backend/eval/` must first be checked by a person.
+- **Gemini, Groq and Serper have not been tried with real keys**, only in automated tests.
 
 ## Run it locally
 
@@ -46,6 +51,9 @@ npm ci
 npm run dev
 ```
 
+To look around without any keys, load 18 made-up companies with
+`uv run python -m app.cli load-demo`, and take them out again with `remove-demo`.
+
 Open the sign-up link that `invite-admin` printed. There is no default password. API documentation
 is at http://localhost:8000/api/docs.
 
@@ -56,9 +64,9 @@ and sends it privately. Password resets work the same way.
 
 | Role | Can do |
 |---|---|
-| Viewer | Read |
-| Analyst | Also add companies |
-| Admin | Also manage people and sectors |
+| Viewer | Read and export |
+| Analyst | Also add and edit companies, research, decide reviews, erase people |
+| Admin | Also manage accounts and sectors, and delete companies |
 
 If every admin is locked out, run `uv run python -m app.cli reset-password EMAIL` on the server.
 
@@ -69,7 +77,7 @@ cd backend  && uv run ruff check . && uv run pytest   # uses a separate intelsyn
 cd frontend && npm run lint && npm run build
 ```
 
-CI runs the same checks on every pull request.
+CI runs the same checks on every pull request, and builds the production images.
 
 ## Layout
 
@@ -82,12 +90,6 @@ CI runs the same checks on every pull request.
 | `backend/migrations/` | Database migrations and the sector list |
 | `backend/eval/` | Hand-checked accuracy test set, and how to check it |
 | `frontend/src/` | React and TypeScript web app |
-
-## Deployment notes
-
-Serve the web app and the API from the same origin, with `/api` proxied to the backend. Keep
-`INTELSYNC_COOKIE_SECURE` at its default of `true`, set `INTELSYNC_FRONTEND_URL`, and set
-`FORWARDED_ALLOW_IPS` to your proxy's address so login limits see real client addresses.
 
 ## Team
 

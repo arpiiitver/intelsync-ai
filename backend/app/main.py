@@ -4,14 +4,16 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app.config import get_settings
 from app.deps import Db
 from app.routers import auth, companies, discover, insights, people, sectors, users
 
+docs = get_settings().api_docs
 app = FastAPI(
     title="IntelSync AI",
     version="2.0.0",
-    docs_url="/api/docs",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if docs else None,
+    openapi_url="/api/openapi.json" if docs else None,
     redoc_url=None,
 )
 

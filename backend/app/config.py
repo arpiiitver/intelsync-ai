@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
     # Turn off only for local development over plain http.
     cookie_secure: bool = True
+    # The interactive API page. Leave it off in production.
+    api_docs: bool = False
 
     session_hours: int = 12
     invite_hours: int = 72
