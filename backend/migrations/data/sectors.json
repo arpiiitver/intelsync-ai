@@ -1,0 +1,23 @@
+[
+  ["healthcare", "Healthcare Services", "93"],
+  ["education", "Education Services", "92"],
+  ["entertainment", "Entertainment and Audio-visual Services", "96"],
+  ["consultancy", "Consultancy Services", "823"],
+  ["construction-engineering", "Construction and related Engineering Services", "5"],
+  ["distribution", "Distribution Services", "69"],
+  ["accounting", "Accounting, Auditing and Bookkeeping Services", "833"],
+  ["environmental", "Environmental Services", "941"],
+  ["transport-logistics", "Transport and Logistics Services", "854"],
+  ["advertising", "Advertising Services", "836"],
+  ["market-research-management", "Marketing Research, Public Opinion Polling and Management Services", "837"],
+  ["printing-publishing", "Printing and Publishing Services", "891"],
+  ["legal", "Legal Services", "821"],
+  ["tourism-hospitality", "Tourism and Hospitality Services", "855"],
+  ["other", "Other Services", "851"],
+  ["it-ites", "Information Technology (IT & ITES) Services", "8313"],
+  ["communication", "Communication Services", "84"],
+  ["financial", "Financial and related Services", "71"],
+  ["maintenance-repair", "Maintenance, Repair and Installation Services", "87"],
+  ["research-development", "Research and Development (R&D) Services", "81"],
+  ["scientific-technical", "Scientific and other Technical Services", "834"]
+]

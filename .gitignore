@@ -18,9 +18,9 @@ build/
 *.egg-info/
 
 # ─── Dataset (large CSV files) ───────────────────────────────────────────────
-backend/dataset/
 python-pipeline/dataset/
 *.csv
+!backend/eval/*.csv
 
 # ─── IDE / OS ────────────────────────────────────────────────────────────────
 .DS_Store
@@ -37,3 +37,8 @@ yarn-debug.log*
 venv/
 .venv/
 env/
+
+# ─── Tool caches ─────────────────────────────────────────────────────────────
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo

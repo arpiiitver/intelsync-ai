@@ -1,0 +1,28 @@
+# Local development. `docker compose up -d db` is enough if you run the API yourself.
+name: intelsync
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: intelsync
+      POSTGRES_PASSWORD: intelsync # local only; the port is not reachable from other machines
+      POSTGRES_DB: intelsync
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U intelsync"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: backend
+    environment:
+      INTELSYNC_DATABASE_URL: postgresql+psycopg://intelsync:intelsync@db:5432/intelsync
+      INTELSYNC_COOKIE_SECURE: "false"
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db:

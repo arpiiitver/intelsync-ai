@@ -1,224 +1,92 @@
-# IntelSync AI — SEPC Lead Verification System
+# IntelSync AI
 
-> **Dynamic Market Intelligence & Lead Verification Platform**  
-> Built for the Services Export Promotion Council (SEPC), Ministry of Commerce & Industry, Government of India
+Lead discovery and verification for the Services Export Promotion Council (SEPC). It helps SEPC
+staff find companies in SEPC's service sectors, identify the right person to contact, and see the
+proof behind every fact.
 
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green?logo=node.js)](https://nodejs.org)
-[![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python)](https://python.org)
-[![React](https://img.shields.io/badge/React-18-61dafb?logo=react)](https://reactjs.org)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb)](https://mongodb.com/atlas)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+## Status
 
----
+The project is being rebuilt in phases. **Phase 1 is in place; there is no AI research yet.**
 
-## Overview
+| Phase | What it adds | State |
+|---|---|---|
+| 1. Foundation | Database, sign-in, roles, sectors, company register, tests, CI | Done, except checking the test set |
+| 2. Pipeline | Find the website, crawl it, extract facts with quotes, classify | Next |
+| 3. Contacts | People, ranking, email verification, review queue | |
+| 4. Dashboard | Full search, company profiles with sources, CSV, Excel and PDF export | |
+| 5. Freshness | Scheduled re-checks, change history, alerts | |
+| 6. Launch | Bulk discovery, security review, deployment, user guide | |
 
-IntelSync AI is an AI-powered lead verification and market intelligence platform that automatically enriches company profiles across **6 SEPC strategic service export domains**. It combines multi-source web discovery, LLM-based extraction (Groq + Gemini), and financial document analysis to produce verified, enriched company intelligence reports.
+`python-pipeline/` is the old research code. It does not run any more and is kept only as a
+reference until phase 2 replaces it.
 
-### Key Capabilities
+## Run it locally
 
-- 🔍 **7-Module Enrichment Pipeline** — automated company profiling from identity verification to financial document discovery
-- 🤖 **Hybrid AI Classification** — LLM + rule-based domain classification for service sector companies
-- 👔 **Leadership Intelligence** — executive discovery with LinkedIn profile verification
-- 📊 **Financial Tiering** — revenue-based risk scoring and financial document fetching
-- 📡 **Signal Detection** — news monitoring, regulatory alerts, and market signal aggregation
-- 🔄 **Staleness Tracking** — automatic freshness scoring and re-enrichment scheduling
-- 🛡️ **Role-Based Access** — JWT-authenticated multi-user platform (Admin / Staff)
-
----
-
-## Architecture
-
-```
-leadverification/
-├── backend/                    # Express.js REST API + MongoDB
-│   ├── models/                 # Mongoose schemas (Company, User, Alert)
-│   ├── routes/                 # REST endpoints (companies, auth, analytics, freshness)
-│   ├── middleware/             # JWT auth middleware
-│   ├── dataset/                # Source CSV (gitignored — see Setup)
-│   ├── seed_admin.js           # Seeds default admin account
-│   └── index.js                # Server entry point (port 5000)
-│
-├── frontend/                   # Vite + React + Tailwind v4
-│   └── src/
-│       ├── pages/              # Dashboard, CompanyDetail, Login, Register, etc.
-│       ├── components/         # Reusable UI components
-│       ├── context/            # AuthContext
-│       ├── hooks/              # Custom React hooks
-│       └── services/           # Axios API client
-│
-└── python-pipeline/            # Python enrichment engine + Node.js bridge
-    ├── enrichment/
-    │   ├── module_1_identity.py      # Domain validation, business registry lookup
-    │   ├── module_2_status.py        # Operational status & founding year
-    │   ├── module_3_contact.py       # Contact info extraction
-    │   ├── module_4_leadership.py    # C-suite & VP discovery + LinkedIn verification
-    │   ├── module_5_financials.py    # Revenue tiering & financial analysis
-    │   ├── module_6_signals.py       # News signals & risk detection
-    │   ├── module_7_documents.py     # Financial document (PDF) discovery
-    │   ├── enrich_company.py         # Orchestration: runs all 7 modules in parallel
-    │   ├── import_to_mongo.py        # CSV ingestion script
-    │   └── llm_client.py             # Groq / Gemini LLM abstraction
-    ├── ai/
-    │   └── hybrid_classifier.py      # Service-sector domain classifier
-    ├── server.js                     # Node.js bridge server (port 8000)
-    └── requirements.txt
-```
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- Node.js 18+
-- Python 3.10+
-- MongoDB Atlas account (free tier works)
-- API keys: [Groq](https://console.groq.com), [Gemini](https://aistudio.google.com/app/apikey), [Serper](https://serper.dev)
-
-### 1. Clone & Configure
+You need [Docker](https://www.docker.com/), [uv](https://docs.astral.sh/uv/) and Node.js 22.
 
 ```bash
-git clone https://github.com/<your-username>/leadverification.git
-cd leadverification
-```
+docker compose up -d db
 
-Copy the example environment files and fill in your credentials:
-
-```bash
-# Backend
-cp backend/.env.example backend/.env
-
-# Python pipeline
-cp python-pipeline/.env.example python-pipeline/.env
-```
-
-### 2. Backend
-
-```bash
 cd backend
-npm install
-node seed_admin.js      # Creates default admin account
-node index.js           # Starts on http://localhost:5000
+cp .env.example .env
+uv sync
+uv run alembic upgrade head
+uv run python -m app.cli invite-admin you@example.com   # prints your sign-up link
+uv run uvicorn app.main:app --reload
 ```
 
-### 3. Frontend
+In a second terminal:
 
 ```bash
 cd frontend
-npm install
-npm run dev             # Starts on http://localhost:5173
+npm ci
+npm run dev
 ```
 
-### 4. Python Enrichment Pipeline
+Open the sign-up link that `invite-admin` printed. There is no default password. API documentation
+is at http://localhost:8000/api/docs.
+
+## Accounts
+
+Nobody can register on their own. An admin creates a single-use invitation link on the Admin page
+and sends it privately. Password resets work the same way.
+
+| Role | Can do |
+|---|---|
+| Viewer | Read |
+| Analyst | Also add companies |
+| Admin | Also manage people and sectors |
+
+If every admin is locked out, run `uv run python -m app.cli reset-password EMAIL` on the server.
+
+## Checks
 
 ```bash
-cd python-pipeline
-npm install             # Bridge server dependencies
-pip install -r requirements.txt
-node server.js          # Starts on http://localhost:8000
+cd backend  && uv run ruff check . && uv run pytest   # uses a separate intelsync_test database
+cd frontend && npm run lint && npm run build
 ```
 
-### 5. Import Dataset
+CI runs the same checks on every pull request.
 
-```bash
-# Place your companies CSV at backend/dataset/companies_sorted.csv
-python python-pipeline/enrichment/import_to_mongo.py \
-  --csv backend/dataset/companies_sorted.csv \
-  --max 5000
-```
+## Layout
 
----
-
-## Environment Variables
-
-### `backend/.env`
-
-| Variable | Description |
+| Path | Contents |
 |---|---|
-| `MONGO_URI` | MongoDB Atlas connection string |
-| `JWT_SECRET` | Secret for signing JWTs (use a strong random string) |
-| `PORT` | Backend port (default: `5000`) |
-| `PYTHON_API_URL` | Python bridge URL (default: `http://localhost:8000/enrich`) |
+| `backend/app/models.py` | Database schema, and the "no fact without proof" rules |
+| `backend/app/routers/` | API routes |
+| `backend/migrations/` | Database migrations and the sector list |
+| `backend/eval/` | Hand-checked accuracy test set, and how to check it |
+| `frontend/src/` | React and TypeScript web app |
 
-### `python-pipeline/.env`
+## Deployment notes
 
-| Variable | Description |
-|---|---|
-| `MONGO_URI` | Same MongoDB Atlas connection string |
-| `GROQ_API_KEY` | Groq Cloud API key (LLM inference) |
-| `GEMINI_API_KEY` | Google Gemini API key |
-| `GOOGLE_KG_API_KEY` | Google Knowledge Graph API key |
-| `SERPER_API_KEY` | Serper.dev web search API key |
-
-See `.env.example` files in each directory for templates.
-
----
-
-## Enrichment Pipeline — Module Reference
-
-| Module | Purpose |
-|---|---|
-| **M1 — Identity** | Domain validation, business registry lookup, SEPC sector classification |
-| **M2 — Status** | Operational status detection, founding year extraction |
-| **M3 — Contact** | Phone, email, address extraction via multi-source scraping |
-| **M4 — Leadership** | C-suite / VP / Director discovery with LinkedIn URL verification |
-| **M5 — Financials** | Revenue tiering, valuation estimates, financial health scoring |
-| **M6 — Signals** | News monitoring, regulatory signals, ESG flags, risk scoring |
-| **M7 — Documents** | Annual reports, audit PDFs, regulatory filings discovery |
-
-All 7 modules run **concurrently** via `enrich_company.py` using `asyncio`.
-
----
-
-## SEPC 6 Strategic Service Export Domains
-
-1. 🎬 Media and Entertainment
-2. 🎓 Education
-3. 🏥 Healthcare
-4. ✈️ Tourism
-5. 💰 Financial Services
-6. 🏢 Consultancy Services
-
----
-
-## Default Credentials
-
-After running `seed_admin.js`:
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@sepc.in` | `Admin@SEPC2026` |
-| Staff | Open registration at `/register` | — |
-
-> ⚠️ **Change the admin password immediately after first login in production.**
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m 'feat: add your feature'`
-4. Push to the branch: `git push origin feature/your-feature`
-5. Open a Pull Request
-
----
+Serve the web app and the API from the same origin, with `/api` proxied to the backend. Keep
+`INTELSYNC_COOKIE_SECURE` at its default of `true`, set `INTELSYNC_FRONTEND_URL`, and set
+`FORWARDED_ALLOW_IPS` to your proxy's address so login limits see real client addresses.
 
 ## Team
 
-| Name | Role |
-|---|---|
-| Ms. Aanya Jain | Full-Stack & Pipeline Lead |
-| Mr. Abhijeet Bharate | Backend & Database |
-| Mr. Apoorv Patil | Frontend & UI/UX |
-| Mr. Arpit Verma | AI/ML & Enrichment |
+Aanya Jain, Abhijeet Bharate, Apoorv Patil and Arpit Verma, Vishwakarma Institute of Technology,
+Pune. Mentor: Dr Abhay Sinha, Director General, SEPC.
 
-**Third Year Computer Engineering, VIT Pune**  
-**Mentor:** Dr. Abhay Sinha, Director General, SEPC
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE).
