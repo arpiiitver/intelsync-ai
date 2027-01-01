@@ -17,11 +17,13 @@ export default function SetPassword({ mode }: { mode: 'invite' | 'reset' }) {
   const [repeat, setRepeat] = useState('');
   const isInvite = mode === 'invite';
 
+  const [used, setUsed] = useState(false);
   const invite = useQuery({
     queryKey: ['invite-details', token],
     queryFn: () =>
       api<{ email: string; role: Role }>('/auth/invite-details', 'POST', { token }),
-    enabled: isInvite && token !== '',
+    // Asking again once the link is used would briefly show it as invalid.
+    enabled: isInvite && token !== '' && !used,
     retry: false,
   });
   const save = useMutation({
@@ -29,7 +31,9 @@ export default function SetPassword({ mode }: { mode: 'invite' | 'reset' }) {
       if (password !== repeat) throw new Error('The two passwords do not match.');
       if (!isInvite) return api('/auth/reset-password', 'POST', { token, password });
       const body = { token, name, designation: designation.trim() || null, password };
-      signedIn(await api<User>('/auth/accept-invite', 'POST', body));
+      const user = await api<User>('/auth/accept-invite', 'POST', body);
+      setUsed(true);
+      signedIn(user);
     },
     onSuccess: () => navigate(isInvite ? '/dashboard' : '/login', { replace: true }),
   });
@@ -40,7 +44,7 @@ export default function SetPassword({ mode }: { mode: 'invite' | 'reset' }) {
 
   const title = isInvite ? 'Create your account' : 'Choose a new password';
   const linkError = token ? invite.error : new Error('This link is incomplete.');
-  if (linkError || (isInvite && invite.isPending)) {
+  if (linkError || (isInvite && invite.isPending && !used)) {
     return (
       <AuthShell title={title} subtitle="">
         {linkError ? <ErrorNote error={linkError} /> : <LoadingSpinner />}
