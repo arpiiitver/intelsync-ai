@@ -120,7 +120,7 @@ def prove_person(sources: list[Source], fact: PersonFact, others: list[str]) -> 
 
 _RANKS = (
     # Checked in order. These people rarely handle trade enquiries, whatever else they are.
-    (8, r"independent|non[- ]?executive|nominee|company secretary|advis[oe]r|\bhr\b|"
+    (8, r"independent|non[\s–-]*executive|nominee|company secretary|advis[oe]r|\bhr\b|"
         r"human resource|people officer|legal|compliance|audit"),
     (1, r"international|export|overseas|global (sales|business|markets|partner)|foreign trade"),
     (2, r"business development|\bsales\b|partnership|alliances|commercial officer|\bcco\b|"

@@ -69,6 +69,7 @@ def detail(sign_in, company):
         ("Marketing Manager", 6),
         ("Radiologist", 7),
         ("Independent Director", 8),
+        ("Non – Executive Director -Chairman", 8),
         ("Chief People Officer", 8),
     ],
 )
